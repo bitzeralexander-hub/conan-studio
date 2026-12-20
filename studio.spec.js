@@ -191,9 +191,24 @@ test('Aufnahme mit Testkamera', async () => {
       'src',
       firstEdit,
     )
+    await expect(p.locator('.csp-file')).toContainText('Meine Videos')
     const file = p.waitForEvent('download')
     await p.locator('.csp-actions a').click()
     await (await file).saveAs(test.info().outputPath('edit.mp4'))
+    await p.reload()
+    await p.locator('[data-a=library]').click()
+    await expect(p.locator('.vl-list button')).toHaveCount(3)
+    await p.locator('.vl-list button').first().click()
+    await expect
+      .poll(() => p.locator('.vl-player video').evaluate((v) => v.videoHeight))
+      .toBe(1920)
+    await p
+      .locator('.video-library input')
+      .setInputFiles(test.info().outputPath('edit.mp4'))
+    await expect(p.locator('.vl-list button')).toHaveCount(4)
+    p.once('dialog', (d) => d.accept())
+    await p.locator('.vl-player button').click()
+    await expect(p.locator('.vl-list button')).toHaveCount(3)
   } finally {
     await b.close()
   }
@@ -265,11 +280,17 @@ test('Bildpositionen am iPhone speichern und zurücksetzen', async () => {
     const after = await target.boundingBox()
     expect(after.x - before.x).toBeCloseTo(30, 0)
     expect(after.y - before.y).toBeCloseTo(-65, 0)
+    await drag(p, '.pl-size', 16, -20)
+    const larger = await target.boundingBox()
+    expect(larger.width).toBeGreaterThan(after.width + 15)
+    await drag(p, '.pl-size', -12, 9)
+    const smaller = await target.boundingBox()
+    expect(smaller.width).toBeLessThan(larger.width - 8)
     await p.screenshot({ path: test.info().outputPath('layout.png') })
     await p.locator('.pl-save').click()
     await open()
     await expect(p.locator('.pl-caption strong')).toHaveText('Upamecano')
-    expect((await target.boundingBox()).y).toBeCloseTo(after.y, 0)
+    expect((await target.boundingBox()).width).toBeCloseTo(smaller.width, 0)
     await p.locator('.pl-caption button').click()
     expect((await target.boundingBox()).y).toBeCloseTo(before.y, 0)
     await p.locator('.pl-list button[title="Kopfball"]').click()

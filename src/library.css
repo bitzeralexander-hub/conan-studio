@@ -1,0 +1,94 @@
+.video-library {
+  padding: 0;
+  background: #11151a;
+  color: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  width: min(560px, 96vw);
+  max-width: 96vw;
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+.video-library::backdrop {
+  background: #05070adc;
+}
+.video-library section {
+  padding: 18px;
+}
+.vl-head,
+.vl-actions,
+.vl-player div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.video-library button,
+.vl-player a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  background: #272d34;
+  border-radius: 22px;
+  padding: 0 14px;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.vl-head button {
+  width: 44px;
+  font-size: 22px;
+}
+.video-library p {
+  color: var(--dim);
+  font-size: 13px;
+  margin: 12px 0;
+}
+.vl-actions button {
+  flex: auto;
+}
+.video-library .vl-add,
+.vl-player a {
+  background: var(--green);
+  color: #101419;
+}
+.video-library [hidden] {
+  display: none;
+}
+.vl-player video {
+  display: block;
+  width: 100%;
+  height: 40dvh;
+  background: #050609;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.vl-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.vl-list button {
+  text-align: left;
+  justify-content: flex-start;
+  padding: 12px;
+  gap: 12px;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.vl-list button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.vl-list span {
+  color: var(--green);
+  padding: 4px;
+}
+.vl-list small {
+  display: block;
+  color: var(--dim);
+  font-weight: 500;
+  font-size: 12px;
+}

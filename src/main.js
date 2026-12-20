@@ -1,3 +1,4 @@
+import { library } from './library'
 import '@fontsource-variable/inter/index.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './styles.css'
@@ -162,7 +163,8 @@ function studio() {
  <h1>${m.headline}</h1><p>${m.summary}</p>
  ${m.clip ? `<div class="reference-links"><a class="reel-link" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/shorts/${m.clip}">${icon(Video, 17)} YouTube ${icon(ArrowUpRight, 16)}</a><a class="reel-link" target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/conan.furlong/reel/${m.instagram}/">Instagram ${icon(ArrowUpRight, 16)}</a></div>` : ''}
  <div class="row">${btn('camera', icon(Video) + cameraLabel, 'primary')}${btn('script', icon(NotebookPen) + ' Skript', 'secondary')}</div></section>
- ${btn('placement', icon(Images, 24) + '<span>Bilder platzieren<small>Spieler und Szenen verschieben</small></span>' + icon(ChevronRight), 'audio')}
+ ${btn('library', icon(Video, 24) + '<span>Meine Videos<small>Aufnahmen, Schnitte und Import</small></span>' + icon(ChevronRight), 'audio')}
+ ${btn('placement', icon(Images, 24) + '<span>Bilder platzieren<small>Bilder verschieben und skalieren</small></span>' + icon(ChevronRight), 'audio')}
  ${btn(data.imports.length ? 'transcript' : 'ingest', icon(AudioLines, 24) + `<span>${data.imports.length ? 'Spieltranskript öffnen' : 'Kommentarton aufnehmen'}<small>${data.imports.length ? esc(data.imports[0].label) : 'Oder Spiel als Datei importieren'}</small></span>` + icon(ChevronRight), 'audio')}</div>
  <section class="research"><div class="tabs">${[
    ['events', 'Szenen', Goal],
@@ -436,6 +438,7 @@ app.addEventListener('click', async (e) => {
     render(false)
     return
   }
+  if (a === 'library') return library()
   if (a === 'placement') {
     document.body.classList.add('lock')
     placement({

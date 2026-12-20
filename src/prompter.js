@@ -1,3 +1,4 @@
+import { archiveTake } from './library'
 import { rearCamera } from './rear-camera.js'
 import {
   createElement,
@@ -454,7 +455,7 @@ export function mountPrompter(
   }
 
   let rawRecorder, raw, events, closePlacement
-  function present(chunks, type) {
+  function present(chunks, type, edited = false) {
     clearFile()
     const ext = type.includes('webm') ? 'webm' : 'mp4'
     file = new File(chunks, 'Conan-' + Date.now() + '.' + ext, { type })
@@ -474,7 +475,24 @@ export function mountPrompter(
       ext.toUpperCase() +
         ' · ' +
         (file.size / 1e6).toFixed(1).replace('.', ',') +
-        ' MB · Nur auf diesem Gerät'
+        ' MB'
+    const recording = file
+    const base = $('.csp-file').textContent
+    $('.csp-file').textContent = base + ' · Speichere …'
+    archiveTake(
+      recording,
+      match.label + (edited ? ' · Schnitt' : ' · Aufnahme'),
+    )
+      .then((message) => {
+        if (file !== recording) return
+        saved = true
+        $('.csp-file').textContent = base + ' · ' + message
+      })
+      .catch(() => {
+        if (file === recording)
+          $('.csp-file').textContent =
+            base + ' · Speichern fehlgeschlagen. Bitte herunterladen.'
+      })
   }
   function stopRaw() {
     if (rawRecorder && rawRecorder.state !== 'inactive') rawRecorder.stop()
@@ -720,7 +738,7 @@ export function mountPrompter(
       },
       onApply: (blob, next) => {
         events = next
-        present([blob], blob.type)
+        present([blob], blob.type, true)
       },
     })
   }

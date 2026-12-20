@@ -47,7 +47,7 @@ export function placement({
   dialog.className = 'placement'
   dialog.innerHTML = `<section class="pl-shell">
  <header><button aria-label="Abbrechen">×</button><strong>${commandMode ? 'Schnitt per Text' : 'Bilder platzieren'}</strong><button class="pl-save">${raw ? 'Übernehmen' : 'Sichern'}</button></header>
- <main><div class="pl-frame"><canvas width="1080" height="1920"></canvas><div class="pl-target" tabindex="0" role="button" aria-label="Bild verschieben"><span>✥</span></div></div></main>
+ <main><div class="pl-frame"><canvas width="1080" height="1920"></canvas><div class="pl-target" tabindex="0" role="button" aria-label="Bild verschieben"><span>✥</span><button class="pl-size" aria-label="Bildgröße ändern" type="button">↗</button></div></div></main>
  <div class="pl-tools"><div class="pl-caption"><strong></strong><button>Zurücksetzen</button></div>
  <div class="pl-strip"><button aria-label="Vorheriges Bild">‹</button><div class="pl-list"></div><button aria-label="Nächstes Bild">›</button></div>
  <div class="pl-time" hidden><div class="pl-track"><div class="pl-clip" tabindex="0" role="slider" aria-label="Einblendung verschieben"></div></div></div>
@@ -64,6 +64,7 @@ export function placement({
     canvas = $('canvas'),
     frame = $('.pl-frame'),
     target = $('.pl-target'),
+    handle = $('.pl-size'),
     list = $('.pl-list'),
     status = $('.pl-status'),
     save = $('.pl-save'),
@@ -227,11 +228,15 @@ export function placement({
     })
     $('.pl-caption strong').textContent =
       titles[selected.key] + (raw ? ' · ' + seconds(selected.start) : '')
+    const percent = Math.round((selected.offset.size ?? 1) * 100) + '%'
+    handle.title = 'Größe ändern · ' + percent
+    handle.setAttribute('aria-label', 'Bildgröße ändern · ' + percent)
+    handle.dataset.size = percent
     status.textContent = raw
-      ? 'Bild im Video oder Zeitbalken verschieben.'
+      ? 'Bild oder Zeitbalken ziehen · ↗ Größe ändern'
       : box.w === 1080
-        ? 'Vollbild nach oben oder unten ziehen.'
-        : 'Spieler mit Finger oder Maus verschieben.'
+        ? 'Foto vertikal ziehen · ↗ Ausschnitt zoomen'
+        : 'Bild ziehen · ↗ Größe ändern'
     if (raw) {
       const button = list.children[pictures.indexOf(selected)]
       button.dataset.time = selected.hidden ? 'Aus' : seconds(selected.start)
@@ -291,7 +296,7 @@ export function placement({
     $('.pl-time').hidden = !raw
     status.hidden = commandMode
     if (commandMode)
-      feedback.textContent = 'Bild oder Zeitbalken ziehen oder Änderung eingeben.'
+      feedback.textContent = 'Bild ziehen · ↗ Größe ändern · oder Text eingeben'
     save.disabled = false
     choose(pictures[0])
   })
@@ -330,6 +335,16 @@ export function placement({
       undo.disabled = false
     }
   }
+  function resize(value) {
+    const size = clamp(value, reel.isFace(selected.key) ? 0.6 : 1, 1.45)
+    const w = reel.isFace(selected.key) ? size * 650 : 1080
+    const h = w === 1080 ? 768 : w
+    const offset = selected.offset
+    offset.size = size
+    offset.x = clamp(offset.x || 0, (w - 1080) / 2, (1080 - w) / 2)
+    offset.y = clamp(offset.y || 0, h + 350 - 1920, 0)
+    draw()
+  }
   function draggable(el, temporal) {
     let drag
     el.onpointerdown = (e) => {
@@ -339,6 +354,8 @@ export function placement({
       drag = {
         x: e.clientX,
         y: e.clientY,
+        resizing: e.target === handle,
+        size: selected.offset.size ?? 1,
         start: selected.start,
         dx: selected.offset.x || 0,
         dy: selected.offset.y || 0,
@@ -352,7 +369,10 @@ export function placement({
         rememberSelection()
         drag.moved = true
       }
-      if (temporal) shift(drag.start + (x / track.clientWidth) * duration)
+      if (drag.resizing) {
+        resize(drag.size + ((x - y) * 1080) / (frame.clientWidth * 800))
+      } else if (temporal)
+        shift(drag.start + (x / track.clientWidth) * duration)
       else
         move(
           drag.dx + (x * 1080) / frame.clientWidth,
@@ -367,7 +387,9 @@ export function placement({
       e.preventDefault()
       const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'),
         dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
-      if (temporal) shift(selected.start + dx * 0.1)
+      if (e.target === handle)
+        resize((selected.offset.size ?? 1) + (dx - dy) * 0.05)
+      else if (temporal) shift(selected.start + dx * 0.1)
       else
         move(
           (selected.offset.x || 0) + dx * 12,
