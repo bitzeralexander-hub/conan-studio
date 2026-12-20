@@ -49,3 +49,11 @@ Für einen rein lokalen Betrieb bei bereits auf beiden Geräten vertrauenswürdi
 Den Kopplungstest mit `WIFI_URL=https://<WLAN-IP>:8743/ npx playwright test wifi.spec.js` ausführen. Ohne WIFI_URL verwendet der Test die gebaute App und den öffentlichen Kopplungsdienst.
 
 Wenn die automatische Erkennung scheitert, am Mac die eigene private WLAN-Adresse als Fragment ergänzen, etwa `?take=fcb#lan=192.168.1.25`. Die Adresse wird in der verschlüsselten Antwort als zusätzliche direkte Verbindungsmöglichkeit angeboten. Das Fragment wird beim HTTP-Aufruf nicht an GitHub gesendet. Bei einem Wechsel des WLANs die Adresse prüfen. Für den Test mit simuliertem WebKit-Sender die Variablen WIFI_WEBKIT=1 und WIFI_IP entsprechend setzen.
+
+## Bilder platzieren
+
+Im Dashboard unter „Bilder platzieren“ ein Motiv auswählen und im Hochformat mit Maus, Finger oder Pfeiltasten bewegen. Standbilder bleiben bildschirmbreit. „Sichern“ speichert die Positionen pro Spiel im aktuellen Browser. Bei der WLAN-Aufnahme ist das der Browser am Mac.
+
+Für neue Aufnahmen bietet „Dein Take“ in kompatiblen Browsern zusätzlich „Bilder bearbeiten“. Das Studio nimmt dafür parallel das Kamerabild mit Ton ohne Einblendungen im Arbeitsspeicher auf. Diese Spur und die Zeiten der Einblendungen bleiben nur bis zum Schließen oder Wiederholen des Takes erhalten. Die Bearbeitung setzt eine zweite funktionierende Aufnahme und WebCodecs voraus. Empfohlen wird Chrome am Mac.
+
+Ein Bild auswählen, im Video verschieben oder den grünen Balken zeitlich versetzen. Die Länge bleibt gleich. Bei Überlappungen ist das zuletzt verschobene Bild sichtbar. „Übernehmen“ rendert die geänderte MP4 lokal aus der Kameraspur. Danach den Take herunterladen. Bei einem fehlgeschlagenen Export bleibt die vorige Version erhalten. Bereits heruntergeladene Videos lassen sich nicht in Einzelbilder und Kameraspur aufteilen.

@@ -4,6 +4,7 @@ import {
   Video,
   VideoOff,
   PencilLine,
+  Images,
   SlidersHorizontal,
   Pause,
   Play,
@@ -14,6 +15,7 @@ import {
   ChevronDown,
 } from 'lucide'
 import './prompter.css'
+import { placement } from './placement'
 import { voiceEngine } from './voice.js'
 import { createReel } from './reel.js'
 
@@ -160,6 +162,7 @@ export function mountPrompter(
     cursor,
     stage,
     following: following(),
+    time: elapsed / 1000,
   }))
   follow.onclick = () => {
     if (!stream || voiceStatus === 'failed') return
@@ -455,6 +458,59 @@ export function mountPrompter(
     render()
   }
 
+  let rawRecorder, raw, events, closePlacement
+  function present(chunks, type) {
+    clearFile()
+    const ext = type.includes('webm') ? 'webm' : 'mp4'
+    file = new File(chunks, 'Conan-' + Date.now() + '.' + ext, { type })
+    url = URL.createObjectURL(file)
+    saved = false
+    player.src = url
+    download.href = url
+    download.download = file.name
+    try {
+      share.hidden =
+        !navigator.share || !navigator.canShare?.({ files: [file] })
+    } catch {
+      share.hidden = true
+    }
+    $('.csp-file').textContent =
+      interrupted ||
+      ext.toUpperCase() +
+        ' · ' +
+        (file.size / 1e6).toFixed(1).replace('.', ',') +
+        ' MB · Nur auf diesem Gerät'
+  }
+  function stopRaw() {
+    if (rawRecorder && rawRecorder.state !== 'inactive') rawRecorder.stop()
+  }
+  function beginRaw() {
+    raw = events = null
+    reposition.hidden = true
+    reel.timeline.length = 0
+    if (!compositing || !window.VideoEncoder || !window.VideoDecoder) return
+    try {
+      const source = newRecorder(stream)
+      const parts = []
+      source.ondataavailable = (e) => {
+        if (e.data.size) parts.push(e.data)
+      }
+      source.onerror = () => {
+        if (rawRecorder === source) rawRecorder = null
+      }
+      source.onstop = () => {
+        if (disposed || rawRecorder !== source || !parts.length) return
+        rawRecorder = null
+        raw = new Blob(parts, { type: parts[0].type || source.mimeType })
+        events = structuredClone(reel.timeline)
+        reposition.hidden = !events.some((e) => reel.img(e.key))
+      }
+      source.start()
+      rawRecorder = source
+    } catch {
+      rawRecorder = null
+    }
+  }
   function begin() {
     if (stage !== 'countdown' || disposed) return
     interrupted = ''
@@ -473,6 +529,7 @@ export function mountPrompter(
           if (disposed || recorder !== take) return
           stopClock()
           recorder = undefined
+          stopRaw()
           releaseCamera()
           if (!chunks.length) {
             stage = 'idle'
@@ -483,29 +540,12 @@ export function mountPrompter(
           const type = (chunks[0].type || take.mimeType || 'video/mp4').split(
             ';',
           )[0]
-          const ext = type.includes('webm') ? 'webm' : 'mp4'
-          file = new File(chunks, 'Conan-' + Date.now() + '.' + ext, { type })
-          url = URL.createObjectURL(file)
-          saved = false
-          player.src = url
-          download.href = url
-          download.download = file.name
-          try {
-            share.hidden =
-              !navigator.share || !navigator.canShare?.({ files: [file] })
-          } catch {
-            share.hidden = true
-          }
-          $('.csp-file').textContent =
-            interrupted ||
-            ext.toUpperCase() +
-              ' · ' +
-              (file.size / 1e6).toFixed(1).replace('.', ',') +
-              ' MB · Nur auf diesem Gerät'
+          present(chunks, type)
           stage = 'review'
           render()
         }
         take.start()
+        beginRaw()
       } catch {
         recorder = undefined
         rehearse()
@@ -541,10 +581,12 @@ export function mountPrompter(
     try {
       if (stage === 'running') {
         recorder?.pause()
+        if (rawRecorder?.state === 'recording') rawRecorder.pause()
         stage = 'paused'
         cancelAnimationFrame(raf)
       } else {
         recorder?.resume()
+        if (rawRecorder?.state === 'paused') rawRecorder.resume()
         stage = 'running'
         last = performance.now()
         keepAwake()
@@ -561,6 +603,7 @@ export function mountPrompter(
     stopClock()
     if (recorder) {
       stage = 'saving'
+      stopRaw()
       if (recorder.state !== 'inactive') recorder.stop()
     } else {
       stage = 'idle'
@@ -668,7 +711,30 @@ export function mountPrompter(
   )
   $('.csp-editbar').prepend(cancel)
   $('.csp-editbar').append(save)
-  $('.csp-reviewbar').append(button(X, 'Schließen', quit))
+  const reposition = button(
+    Images,
+    'Bilder bearbeiten',
+    () => {
+      player.pause()
+      closePlacement = placement({
+        match,
+        text,
+        raw,
+        timeline: events,
+        duration: Math.max(0.05, elapsed / 1000),
+        onClose: () => {
+          closePlacement = null
+        },
+        onApply: (blob, next) => {
+          events = next
+          present([blob], blob.type)
+        },
+      })
+    },
+    true,
+  )
+  reposition.hidden = true
+  $('.csp-reviewbar').append(reposition, button(X, 'Schließen', quit))
   const download = document.createElement('a')
   download.append(
     createElement(Download, { 'aria-hidden': 'true', width: 20, height: 20 }),
@@ -697,6 +763,7 @@ export function mountPrompter(
     'Erneut',
     () => {
       if (!discard()) return
+      rawRecorder = raw = events = null
       clearFile()
       reset()
       getCamera()
@@ -725,6 +792,9 @@ export function mountPrompter(
     if (disposed) return
     disposed = true
     if (remote) remote.lost = null
+    closePlacement?.()
+    stopRaw()
+    rawRecorder = raw = events = null
     engine.destroy()
     reel.destroy()
     observer.disconnect()

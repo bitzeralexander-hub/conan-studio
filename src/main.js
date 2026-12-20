@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter/index.css'
 import '@fontsource/barlow-condensed/latin-700.css'
 import './styles.css'
+import { placement } from './placement'
 import { topics } from './filters'
 let topic = 'Alle'
 import {
@@ -28,6 +29,7 @@ import {
   Trash2,
   AudioLines,
   LayoutGrid,
+  Images,
   Mic,
   ArrowLeft,
 } from 'lucide'
@@ -130,6 +132,7 @@ function studio() {
  <div class="label">${icon(ScrollText, 17)} DEIN REEL <span>ca. ${duration()} Sek.</span></div>
  <h1>${m.headline}</h1><p>${m.summary}</p>
  <div class="row">${btn('camera', icon(Video) + (wifiMode ? ' iPhone verbinden' : ' Prompter starten'), 'primary')}${btn('script', icon(NotebookPen) + ' Skript', 'secondary')}</div></section>
+ ${btn('placement', icon(Images, 24) + '<span>Bilder platzieren<small>Spieler und Szenen verschieben</small></span>' + icon(ChevronRight), 'audio')}
  ${btn(data.imports.length ? 'transcript' : 'ingest', icon(AudioLines, 24) + `<span>${data.imports.length ? 'Spieltranskript öffnen' : 'Kommentarton aufnehmen'}<small>${data.imports.length ? esc(data.imports[0].label) : 'Oder Spiel als Datei importieren'}</small></span>` + icon(ChevronRight), 'audio')}</div>
  <section class="research"><div class="tabs">${[
    ['events', 'Szenen', Goal],
@@ -375,6 +378,15 @@ app.addEventListener('click', async (e) => {
   if (['events', 'sources', 'comments'].includes(a)) {
     tab = a
     render(false)
+    return
+  }
+  if (a === 'placement') {
+    document.body.classList.add('lock')
+    placement({
+      match: m,
+      text: data.script,
+      onClose: () => document.body.classList.remove('lock'),
+    })
     return
   }
   if (['camera', 'ingest', 'help'].includes(a)) {

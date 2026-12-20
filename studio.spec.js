@@ -89,6 +89,10 @@ test('Aufnahme mit Testkamera', async () => {
   })
   try {
     const p = await studio(b, 390)
+    p.on('console', (m) => {
+      if (m.type() === 'warning' || m.type() === 'error')
+        console.log(m.text().slice(0, 250))
+    })
     await p.getByText('Prompter starten').click()
     await p.locator('.csp-follow').click()
     await expect(p.locator('.csp-follow')).toHaveText('Tempo')
@@ -112,6 +116,27 @@ test('Aufnahme mit Testkamera', async () => {
       'src',
       /^blob:/,
     )
+    const previous = await p.locator('.csp-review video').getAttribute('src')
+    await p
+      .getByRole('button', { name: 'Bilder bearbeiten' })
+      .click({ timeout: 4000 })
+    await expect(p.locator('.pl-caption strong')).toContainText('Upamecano')
+    await drag(p, '.pl-target', 25, -72)
+    await drag(p, '.pl-clip', 15, 0)
+    await p.waitForTimeout(300)
+    await p.screenshot({ path: test.info().outputPath('take.png') })
+    await p.locator('.pl-save').click()
+    await expect(p.locator('.placement')).toHaveCount(0, { timeout: 15000 })
+    await expect(p.locator('.csp-review video')).not.toHaveAttribute(
+      'src',
+      previous,
+    )
+    await expect
+      .poll(() => p.locator('.csp-review video').evaluate((v) => v.videoHeight))
+      .toBe(1920)
+    const file = p.waitForEvent('download')
+    await p.locator('.csp-actions a').click()
+    await (await file).saveAs(test.info().outputPath('edit.mp4'))
   } finally {
     await b.close()
   }
@@ -157,4 +182,43 @@ test('Namen reagieren auf Sprache, Wiederholungen und Pausen', () => {
   expect(b.update('anton', 0).face).toBe('anton')
   expect(b.update('anton ellbogen und riese', 1).face).toBe('ryerson')
   expect(b.update('nkunku', 4).face).toBe('nkunku')
+})
+
+async function drag(p, selector, dx, dy) {
+  const box = await p.locator(selector).boundingBox()
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x + dx, y + dy, { steps: 10 })
+  await p.mouse.up()
+}
+test('Bildpositionen am iPhone speichern und zurücksetzen', async () => {
+  const b = await webkit.launch()
+  try {
+    const p = await studio(b, 390)
+    const open = () => p.locator('[data-a=placement]').click()
+    await open()
+    await expect(p.locator('.pl-caption strong')).toHaveText('Upamecano')
+    const target = p.locator('.pl-target')
+    const before = await target.boundingBox()
+    await drag(p, '.pl-target', 30, -65)
+    const after = await target.boundingBox()
+    expect(after.x - before.x).toBeCloseTo(30, 0)
+    expect(after.y - before.y).toBeCloseTo(-65, 0)
+    await p.screenshot({ path: test.info().outputPath('layout.png') })
+    await p.locator('.pl-save').click()
+    await open()
+    await expect(p.locator('.pl-caption strong')).toHaveText('Upamecano')
+    expect((await target.boundingBox()).y).toBeCloseTo(after.y, 0)
+    await p.locator('.pl-caption button').click()
+    expect((await target.boundingBox()).y).toBeCloseTo(before.y, 0)
+    await p.locator('.pl-list button[title="Kopfball"]').click()
+    const full = await target.boundingBox()
+    await drag(p, '.pl-target', 30, -32)
+    expect((await target.boundingBox()).x).toBe(full.x)
+    expect((await target.boundingBox()).y).toBeCloseTo(full.y - 32, 0)
+  } finally {
+    await b.close()
+  }
 })

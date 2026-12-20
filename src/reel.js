@@ -88,7 +88,24 @@ export function cuesFor(id, text) {
   if (cues[0]?.i <= 2 && cues[0].key !== 'out') cues[0].i = 0
   return cues
 }
+export function readPositions(id) {
+  try {
+    return JSON.parse(localStorage.getItem('conan-layout-' + id)) || {}
+  } catch {
+    return {}
+  }
+}
+export function imageKeys(id, text) {
+  return [
+    ...new Set([
+      ...cuesFor(id, text).map((c) => c.key),
+      ...plans[id].map((p) => p[1]),
+    ]),
+  ].filter((k) => faces[k] || !['stats', 'out', 'clear'].includes(k))
+}
 export function createReel(canvas, video, match, getState) {
+  let positions = readPositions(match.id)
+  const timeline = []
   const ctx = canvas.getContext('2d', { alpha: false })
   const id = match.id,
     teams = id === 'fcb' ? ['fcb', 'svw'] : ['rbl', 'bvb']
@@ -169,17 +186,8 @@ export function createReel(canvas, video, match, getState) {
   }
   let mention = null
   function draw() {
-    const { cursor, stage, following } = getState()
+    const { cursor, stage, following, time } = getState()
     const preview = stage === 'idle' || stage === 'request'
-    ctx.fillStyle = '#0d1014'
-    ctx.fillRect(0, 0, 1080, 1920)
-    if (video.srcObject && video.readyState >= 2 && video.videoWidth)
-      cover(video, 0, 1920)
-    else if (img('bg')) {
-      cover(img('bg'), 0, 1920)
-      ctx.fillStyle = '#0d10148c'
-      ctx.fillRect(0, 0, 1080, 1920)
-    }
     const speech = following && !preview
     const position = speech ? cursor - 1 : cursor
     const cue = cues.findLast((x) => x.i <= position)
@@ -196,10 +204,45 @@ export function createReel(canvas, video, match, getState) {
         ? null
         : cue?.key
     canvas.dataset.cue = key || 'clear'
+    const visible = key === 'out' || showFace || (cue && position - cue.i <= 12)
+    const shown = visible && key ? key : 'clear'
+    const t =
+      !faces[shown] || preview || reduced
+        ? 1
+        : Math.min(
+            1,
+            Math.max(0, showFace ? elapsed / 155 : (cursor - cue.i) / 0.85),
+          )
+    const rise = 1 - (1 - t) ** 3
+    if (stage === 'running') {
+      const prev = timeline.at(-1)
+      if (!prev || prev.key !== shown)
+        timeline.push({ key: shown, start: prev ? time : 0, animation: [] })
+      const anim = timeline.at(-1).animation
+      if (anim.at(-1)?.[1] !== rise)
+        anim.push([time - timeline.at(-1).start, rise])
+    }
+    compose(shown, positions[shown], rise)
+  }
+  function compose(key, offset = {}, rise = 1, sample) {
+    ctx.fillStyle = '#0d1014'
+    ctx.fillRect(0, 0, 1080, 1920)
+    if (sample) sample.drawWithFit(ctx, { fit: 'cover' })
+    else if (
+      (video.srcObject || video.src) &&
+      video.readyState >= 2 &&
+      video.videoWidth
+    )
+      cover(video, 0, 1920)
+    else if (img('bg')) {
+      cover(img('bg'), 0, 1920)
+      ctx.fillStyle = '#0d10148c'
+      ctx.fillRect(0, 0, 1080, 1920)
+    }
     if (key === 'out') return
     score()
-    if (!showFace && (!cue || position - cue.i > 12)) return
     const a = img(key)
+    const { x = 0, y = 0 } = offset
     if (key === 'stats') {
       box(145, 1330, 790, 158, 12)
       label('8', 212, 1394, 72)
@@ -210,16 +253,13 @@ export function createReel(canvas, video, match, getState) {
       ctx.fillStyle = '#e3e5e9'
       ctx.fillRect(556, 1445, 345, 14)
     } else if (a && faces[key]) {
-      const t =
-        preview || reduced
-          ? 1
-          : Math.min(1, showFace ? elapsed / 155 : (cursor - cue.i) / 0.85)
-      const rise = 1 - (1 - t) ** 3
-      const size = 650
-      ctx.drawImage(a, (1080 - size) / 2, 1920 - size * rise, size, size)
+      const top = 1920 - (650 - y) * rise
+      ctx.drawImage(a, 215 + x, top, 650, 650)
+      return { x: 215 + x, y: top, w: 650, h: 650 }
     } else if (a) {
       const h = (1080 * a.height) / a.width
-      ctx.drawImage(a, 0, 1920 - h, 1080, h)
+      ctx.drawImage(a, 0, 1920 - h + y, 1080, h)
+      return { x: 0, y: 1920 - h + y, w: 1080, h }
     }
   }
   function loop(now) {
@@ -238,8 +278,11 @@ export function createReel(canvas, video, match, getState) {
     dirty = false
     draw()
   }
-  frame = requestAnimationFrame(loop)
+  if (getState) frame = requestAnimationFrame(loop)
   return {
+    compose,
+    img,
+    timeline,
     ready,
     get failed() {
       return failed

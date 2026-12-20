@@ -129,6 +129,18 @@ test('iPhone über WLAN, Aufnahme nur mit Fernkamera', async () => {
       )
       .toBe(1080)
     expect(await desk.evaluate(() => window.macCalls)).toBe(0)
+    const original = await desk.locator('.csp-review video').getAttribute('src')
+    await desk
+      .getByRole('button', { name: 'Bilder bearbeiten' })
+      .click({ timeout: 5000 })
+    await expect(desk.locator('.pl-caption strong')).toContainText('Upamecano')
+    await desk.locator('.pl-target').press('ArrowUp')
+    await desk.locator('.pl-save').click()
+    await expect(desk.locator('.placement')).toHaveCount(0, { timeout: 15000 })
+    await expect(desk.locator('.csp-review video')).not.toHaveAttribute(
+      'src',
+      original,
+    )
     const file = desk.waitForEvent('download')
     await desk.locator('.csp-actions a').click()
     await (await file).saveAs(test.info().outputPath('take.mp4'))
