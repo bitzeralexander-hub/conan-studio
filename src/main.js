@@ -180,7 +180,7 @@ function list() {
       .slice(page * size, (page + 1) * size)
       .map(
         (x) =>
-          `<article><time>${esc(x.time)}</time><p>${esc(x.text)}</p>${add('Passage', 'line-' + x.i)}</article>`,
+          `<article><time>${esc(x.time)}</time><div><p>${esc(x.text)}</p>${source === 'original' ? '' : btn('fix-' + x.i, icon(NotebookPen, 15) + ' Korrigieren', 'correct')}</div>${add('Passage', 'line-' + x.i)}</article>`,
       )
       .join('') +
     `<div class="row">${page ? btn('prev', 'Zurück', 'secondary') : ''}${(page + 1) * size < lines.length ? btn('next', 'Weiter', 'secondary') : ''}</div>`
@@ -376,6 +376,26 @@ app.addEventListener('click', async (e) => {
   if (a === 'prev' || a === 'next') {
     page += a === 'next' ? 1 : -1
     render()
+  }
+  if (a.startsWith('fix-')) {
+    const row = rows()[Number(a.slice(4))]
+    const dialog = document.createElement('dialog')
+    dialog.className = 'correction'
+    dialog.innerHTML = `<form method="dialog"><h2>Passage korrigieren</h2><time>${esc(row.time)}</time><textarea required aria-label="Passage korrigieren"></textarea><div class="row"><button value="cancel" formnovalidate>Abbrechen</button><button class="primary" value="save">Speichern</button></div></form>`
+    const input = dialog.querySelector('textarea')
+    input.value = row.text
+    dialog.onclose = () => {
+      if (dialog.returnValue === 'save' && input.value.trim()) {
+        row.text = input.value.trim().replace(/\s+/g, ' ')
+        if (save()) notice('Transkript aktualisiert')
+        document.querySelector('#lines').innerHTML = list()
+      }
+      dialog.remove()
+    }
+    app.append(dialog)
+    dialog.showModal()
+    input.focus()
+    return
   }
   if (a.includes('-')) {
     const [kind, i] = a.split('-')

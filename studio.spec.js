@@ -47,22 +47,24 @@ for (const width of [320, 390, 440])
       await expect(p.locator('#draft')).toHaveValue('Meine Testfassung')
       await click('ingest')
       await fit()
-      await p
-        .locator('input[type=file]')
-        .setInputFiles({
-          name: 'Test.srt',
-          mimeType: 'text/plain',
-          buffer: Buffer.from(
-            '1\n01:25:30,000 --> 01:25:35,000\nEin wichtiger Kopfball!\n\n2\n01:25:38,000 --> 01:25:40,000\nAbpfiff.',
-          ),
-        })
+      await p.locator('input[type=file]').setInputFiles({
+        name: 'Test.srt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from(
+          '1\n01:25:30,000 --> 01:25:35,000\nEin wichtiger Kopfball!\n\n2\n01:25:38,000 --> 01:25:40,000\nAbpfiff.',
+        ),
+      })
       await p.getByText('Transkript übernehmen').click()
       await p.locator('input[type=search]').fill('Kopfball')
       await expect(p.locator('#lines article')).toHaveCount(1)
       await expect(p.locator('time')).toHaveText('01:25:30')
+      await click('fix-0')
+      await p.locator('dialog textarea').fill('Kopfball von Upamecano')
+      await p.getByRole('button', { name: 'Speichern', exact: true }).click()
+      await expect(p.locator('#lines article')).toContainText('Upamecano')
       await click('line-0')
       await click('script')
-      await expect(p.locator('#draft')).toHaveValue(/Kopfball/)
+      await expect(p.locator('#draft')).toHaveValue(/Kopfball von Upamecano/)
       await click('camera')
       await expect(p.locator('.csp')).toBeVisible()
       await p.screenshot({ path: test.info().outputPath('prompter.png') })
