@@ -67,7 +67,10 @@ function newRecorder(stream) {
   return new MediaRecorder(stream)
 }
 
-export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
+export function mountPrompter(
+  el,
+  { text = '', match, onClose, onSave, remote } = {},
+) {
   const root = document.createElement('div')
   root.className = 'csp'
   root.setAttribute('role', 'dialog')
@@ -289,6 +292,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
   }
 
   function render() {
+    remote?.state(stage)
     reel.refresh()
     root.dataset.stage = stage
     root.classList.toggle('has-camera', !!stream)
@@ -330,8 +334,11 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
       ? 'Folgt der Stimme'
       : speed.value + ' Wörter/min'
     start.disabled = busy || !words.length || !loaded || (waiting && !active())
+    if (remote && !stream) start.disabled = true
     start.setAttribute('aria-label', label)
-    $('.csp-hint').textContent = !words.length ? 'Skript hinzufügen' : label
+    $('.csp-hint').textContent = !words.length
+      ? 'Skript hinzufügen'
+      : (remote ? 'iPhone · ' : '') + label
     $('.csp-aux').replaceChildren(
       active()
         ? stage === 'paused'
@@ -381,9 +388,14 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
     releaseCamera()
     const ticket = request
     stage = 'request'
-    info = 'Kamera und Mikrofon erlauben oder ohne Kamera proben.'
+    info = remote
+      ? 'iPhone wird verbunden …'
+      : 'Kamera und Mikrofon erlauben oder ohne Kamera proben.'
     render()
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    if (
+      (!remote && !navigator.mediaDevices?.getUserMedia) ||
+      !window.MediaRecorder
+    ) {
       stage = 'idle'
       info = !window.isSecureContext
         ? cameraError({})
@@ -392,15 +404,18 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
     }
     try {
       const portrait = window.innerHeight > window.innerWidth
-      const captured = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { ideal: 'user' },
-          width: { ideal: portrait ? 1080 : 1920 },
-          height: { ideal: portrait ? 1920 : 1080 },
-          frameRate: { ideal: 30 },
-        },
-        audio: true,
-      })
+      if (remote && !remote.media.active) throw Error('offline')
+      const captured = remote
+        ? remote.media.clone()
+        : await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: 'user' },
+              width: { ideal: portrait ? 1080 : 1920 },
+              height: { ideal: portrait ? 1920 : 1080 },
+              frameRate: { ideal: 30 },
+            },
+            audio: true,
+          })
       if (disposed || request !== ticket) {
         captured.getTracks().forEach((t) => t.stop())
         return
@@ -425,7 +440,9 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
     } catch (e) {
       if (disposed || request !== ticket) return
       releaseCamera()
-      info = cameraError(e) + ' Probe ohne Kamera möglich.'
+      info = remote
+        ? 'iPhone getrennt. Prompter schließen und neu verbinden.'
+        : cameraError(e) + ' Probe ohne Kamera möglich.'
     }
     stage = 'idle'
     render()
@@ -694,7 +711,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
       interrupted = 'Aufnahme beim Verlassen der App beendet.'
       stop()
     }
-    if (stage === 'request' || stage === 'idle') rehearse()
+    if (!remote && (stage === 'request' || stage === 'idle')) rehearse()
   }
   const relayout = () => paint(true)
   document.addEventListener('visibilitychange', background)
@@ -707,6 +724,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
   function cleanup() {
     if (disposed) return
     disposed = true
+    if (remote) remote.lost = null
     engine.destroy()
     reel.destroy()
     observer.disconnect()
@@ -722,6 +740,18 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
     originalFocus?.focus?.({ preventScroll: true })
   }
 
+  if (remote) {
+    root.classList.add('csp-remote')
+    remote.lost = (message) => {
+      if (disposed) return
+      interrupted = message
+      if (active() || stage === 'countdown') stop()
+      releaseCamera()
+      if (stage !== 'review' && stage !== 'saving') stage = 'idle'
+      info = message + ' Prompter schließen und neu verbinden.'
+      render()
+    }
+  }
   settings()
   setText(text || '')
   root.tabIndex = -1

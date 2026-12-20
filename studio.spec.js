@@ -6,6 +6,8 @@ async function studio(browser, width) {
   const page = await browser.newPage({
     viewport: { width, height: width === 320 ? 640 : 844 },
     isMobile: true,
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1',
     hasTouch: true,
   })
   page.on('pageerror', (e) => {

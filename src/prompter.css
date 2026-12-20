@@ -517,3 +517,8 @@
   color: var(--green);
   background: #25331c;
 }
+.csp-remote .csp-skip,
+.csp-remote .csp-aux button[aria-label='Ohne Kamera proben'],
+.csp-remote .csp-aux button[aria-label='Kamera aktivieren'] {
+  visibility: hidden;
+}

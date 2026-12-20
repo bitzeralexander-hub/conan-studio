@@ -33,3 +33,19 @@ Die Spielerporträts stammen aus dem transparenten FotMob-Bestand (images.fotmob
 ## Lokale Spracherkennung
 
 Vosk Browser von Ciaran O’Reilly und vosk-model-small-de-0.15 von Alpha Cephei Inc., Apache 2.0. Das unveränderte Modell aus https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip ist für den Browser als tar.gz neu verpackt. Lizenz in public/Vosk-LICENSE.txt und im Modellarchiv. Keine Übertragung von Sprachdaten an einen Erkennungsdienst.
+
+## iPhone als WLAN-Kamera
+
+1. Am Mac das Studio in Chrome öffnen und „iPhone verbinden“ wählen. Die Direktlinks mit `?take=fcb` und `?take=bvb` öffnen die Kopplung sofort.
+2. Im selben WLAN innerhalb von fünf Minuten den Code scannen, in Safari öffnen und Kamera und Mikrofon erlauben. Das iPhone hochkant mit der Rückkamera zum Sprecher aufstellen. Safari offen lassen.
+3. Am Mac den Ausschnitt prüfen, „Stimme“ oder „Tempo“ wählen und die Aufnahme starten. Die Vorschau zeigt das Bild seitenrichtig. Nach dem Stopp die Datei am Mac sichern. „Erneut“ verwendet dieselbe Verbindung. Mit dem Schließen des Prompters wird die Verbindung getrennt.
+
+Die Desktopansicht fordert für den Prompter keine Mac-Kamera an. Bild und Ton gehen per WebRTC direkt zum Mac. Die Aufnahmequalität hängt auch von WLAN und Browser ab. Wenn die Verbindung abbricht, beendet das Studio die Aufnahme und bietet die bis dahin vorhandenen Daten zum Speichern an. Bei Problemen Gastnetz, Geräteisolation und VPN prüfen und einen neuen Code erzeugen.
+
+Die öffentliche Version lädt die App über GitHub Pages. Für die Kopplung übermittelt sie verschlüsselte Sitzungsbeschreibungen über EMQX oder beim erneuten Versuch HiveMQ. Die Dienste sehen Verbindungsmetadaten wie IP-Adressen. Der Schlüssel steht im QR-Code. Diesen nur mit der vorgesehenen Kamera teilen.
+
+Für einen rein lokalen Betrieb bei bereits auf beiden Geräten vertrauenswürdig eingerichtetem mkcert zuerst `npm run build` und dann `npm run wifi` ausführen. Die ausgegebene HTTPS-Adresse am Mac öffnen und den Prozess laufen lassen. Der Server bindet an die private IPv4-Adresse von en0 (anpassbar mit WIFI_INTERFACE) auf Port 8743. Der lokale Modus verwendet den Mac auch für die Kopplung. Bei Zertifikatswarnungen die öffentliche Version verwenden.
+
+Den Kopplungstest mit `WIFI_URL=https://<WLAN-IP>:8743/ npx playwright test wifi.spec.js` ausführen. Ohne WIFI_URL verwendet der Test die gebaute App und den öffentlichen Kopplungsdienst.
+
+Wenn die automatische Erkennung scheitert, am Mac die eigene private WLAN-Adresse als Fragment ergänzen, etwa `?take=fcb#lan=192.168.1.25`. Die Adresse wird in der verschlüsselten Antwort als zusätzliche direkte Verbindungsmöglichkeit angeboten. Das Fragment wird beim HTTP-Aufruf nicht an GitHub gesendet. Bei einem Wechsel des WLANs die Adresse prüfen. Für den Test mit simuliertem WebKit-Sender die Variablen WIFI_WEBKIT=1 und WIFI_IP entsprechend setzen.

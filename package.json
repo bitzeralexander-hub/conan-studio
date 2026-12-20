@@ -5,7 +5,8 @@
   "scripts": {
     "test": "playwright test",
     "build": "vite build --base=./",
-    "dev": "vite"
+    "dev": "vite",
+    "wifi": "node scripts/wifi.mjs"
   },
   "keywords": [],
   "author": "",
@@ -16,11 +17,15 @@
     "@huggingface/transformers": "^3.8.1",
     "lucide": "^1.94.0",
     "mediabunny": "^1.66.8",
+    "mqtt": "^5.18.0",
+    "qrcode": "^1.5.4",
     "vite": "^8.4.4",
-    "vosk-browser": "^0.0.8"
+    "vosk-browser": "^0.0.8",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
-    "@playwright/test": "^1.66.1"
+    "@playwright/test": "^1.66.1",
+    "jsqr": "^1.4.0"
   },
   "private": true,
   "overrides": {

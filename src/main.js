@@ -36,6 +36,12 @@ import { original } from './original'
 import { mountPrompter } from './prompter'
 import { mountIngest } from './ingest'
 
+const desktop = !(
+  /iPhone|iPad|Android|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+)
+const wifiMode =
+  desktop || new URLSearchParams(location.search).get('source') === 'iphone'
 const app = document.querySelector('#app'),
   overlay = document.querySelector('#overlay')
 const icon = (i, size = 20) =>
@@ -123,7 +129,7 @@ function studio() {
   return `<div class="overview"><div>${hero()}<section class="story">
  <div class="label">${icon(ScrollText, 17)} DEIN REEL <span>ca. ${duration()} Sek.</span></div>
  <h1>${m.headline}</h1><p>${m.summary}</p>
- <div class="row">${btn('camera', icon(Video) + ' Prompter starten', 'primary')}${btn('script', icon(NotebookPen) + ' Skript', 'secondary')}</div></section>
+ <div class="row">${btn('camera', icon(Video) + (wifiMode ? ' iPhone verbinden' : ' Prompter starten'), 'primary')}${btn('script', icon(NotebookPen) + ' Skript', 'secondary')}</div></section>
  ${btn(data.imports.length ? 'transcript' : 'ingest', icon(AudioLines, 24) + `<span>${data.imports.length ? 'Spieltranskript öffnen' : 'Kommentarton aufnehmen'}<small>${data.imports.length ? esc(data.imports[0].label) : 'Oder Spiel als Datei importieren'}</small></span>` + icon(ChevronRight), 'audio')}</div>
  <section class="research"><div class="tabs">${[
    ['events', 'Szenen', Goal],
@@ -200,7 +206,7 @@ function editor() {
   return `<section class="panel"><div class="heading"><h1>Dein Skript</h1>${btn('reset', icon(RotateCcw), 'round', 'Skript zurücksetzen')}${btn('copy', icon(Copy), 'round', 'Skript kopieren')}</div>
  <div class="label">${icon(Clock3, 16)} <strong id="duration">CA. ${duration()} SEK.</strong><span id="saved">Auf diesem Gerät</span></div>
  <textarea aria-label="Skript bearbeiten" id="draft" spellcheck="true" placeholder="Dein Einstieg …">${esc(data.script)}</textarea>
- <div class="row">${btn('camera', icon(Video) + ' Prompter starten', 'primary')}${btn('export', icon(Download), 'round', 'Skript sichern')}</div>
+ <div class="row">${btn('camera', icon(Video) + (wifiMode ? ' iPhone verbinden' : ' Prompter starten'), 'primary')}${btn('export', icon(Download), 'round', 'Skript sichern')}</div>
  <p class="hint">Über das Plus bei Szenen, Stimmen und im Transkript fügst du Text vor deiner Abschlussfrage ein.</p>
  ${btn('transcript', 'Zum Transkript ' + icon(ArrowRight, 17), 'textbtn')}</section>`
 }
@@ -235,17 +241,46 @@ function open(mode) {
   overlay.hidden = false
   app.inert = true
   document.body.classList.add('lock')
-  if (mode === 'camera')
-    cleanup = mountPrompter(overlay, {
-      match: m,
-      text: data.script,
-      onClose: close,
-      onSave: (t) => {
-        data.script = t
-        save()
-        render(false)
-      },
-    })
+  if (mode === 'camera') {
+    const startPrompter = (remote) =>
+      mountPrompter(overlay, {
+        remote,
+        match: m,
+        text: data.script,
+        onClose: close,
+        onSave: (t) => {
+          data.script = t
+          save()
+          render(false)
+        },
+      })
+    if (wifiMode) {
+      let canceled = false,
+        stopDesk,
+        stopPrompter
+      cleanup = () => {
+        canceled = true
+        stopPrompter?.()
+        stopDesk?.()
+      }
+      overlay.innerHTML =
+        '<section class="panel help"><p>WLAN-Verbindung wird vorbereitet …</p></section>'
+      import('./wifi.js')
+        .then(({ desk }) => {
+          if (canceled) return
+          overlay.replaceChildren()
+          stopDesk = desk(overlay, close, (remote) => {
+            stopPrompter = startPrompter(remote)
+          })
+        })
+        .catch(() => {
+          if (!canceled) {
+            close()
+            notice('WLAN-Modul konnte nicht geladen werden.')
+          }
+        })
+    } else cleanup = startPrompter()
+  }
   if (mode === 'ingest')
     cleanup = mountIngest(overlay, {
       matchTitle: title(),
@@ -270,6 +305,7 @@ function open(mode) {
   if (mode === 'help') {
     overlay.innerHTML = `<section class="panel help"><div class="heading"><h1>Conan Studio</h1>${btn('close', icon(X), 'round', 'Schließen')}</div>
  <p>Wähle ein Spiel. Übernimm Szenen mit + ins Skript oder lade den Kommentarton unter Import. Für eine ganze Partie empfiehlt sich ein Computer. Übertrage das exportierte Transkript als Textdatei auf dein iPhone.</p>
+ <p>Am Mac „iPhone verbinden“ wählen. Im selben WLAN den Code mit dem iPhone scannen und in Safari Rückkamera und Mikrofon erlauben. Safari offen lassen und die Aufnahme am Mac starten. Nach dem Stopp die Datei am Mac sichern.</p>
  <p>In Safari über Teilen und „Zum Home-Bildschirm“ installieren. Erlaube Kamera und Mikrofon im Prompter. Im Modus „Stimme“ erkennt das Studio Spielernamen und folgt deinem gesprochenen Text. Die Erkennung läuft lokal und reagiert leicht verzögert. Tippe auf „Stimme“, um auf festes Tempo zu wechseln. Tippe während der Aufnahme auf ein sichtbares Wort, um dort weiterzumachen. Nur das Hochformatbild und der Mikrofonton werden gespeichert.</p>
  <p>Skripte und importierte Texte bleiben im jeweiligen Browser. Sichere Aufnahmen und Exporte über „Dateien“. Es gibt keine automatische Synchronisierung.</p>
  <h2>Bildnachweise</h2><p>Archivbilder der Stadien, im Layout beschnitten und abgedunkelt.</p>
@@ -428,7 +464,18 @@ app.addEventListener('click', async (e) => {
 })
 const direct = new URLSearchParams(location.search).get('take')
 const selected = matches.find((x) => x.id === direct)
-if (selected) m = selected
-read()
-render()
-if (selected) open('camera')
+const cameraCode = location.hash.match(/^#camera=([a-zA-Z0-9_-]{43}\.[01])$/)
+if (cameraCode) {
+  history.replaceState(null, '', location.pathname)
+  import('./wifi.js')
+    .then(({ phone }) => phone(app, cameraCode[1]))
+    .catch(() => {
+      app.textContent =
+        'Verbindung nicht verfügbar. Bitte den QR-Code erneut scannen.'
+    })
+} else {
+  if (selected) m = selected
+  read()
+  render()
+  if (selected) open('camera')
+}
