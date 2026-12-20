@@ -15,7 +15,8 @@ async function studio(browser, width) {
   })
   if (!process.env.STUDIO_URL)
     await page.route(target + '**', (route) => {
-      const file = route.request().url().slice(target.length) || 'index.html'
+      const file =
+        route.request().url().slice(target.length).split('?')[0] || 'index.html'
       return route.fulfill({ path: path.resolve('dist', file) })
     })
   await page.goto(target)

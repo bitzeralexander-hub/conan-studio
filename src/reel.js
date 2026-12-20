@@ -118,7 +118,13 @@ export function createReel(canvas, video, match, getState) {
     ...[...new Set(plans[id].map((x) => x[1]))]
       .filter((k) => !['stats', 'clear'].includes(k))
       .map((k) =>
-        load(k, 'reel/' + (faces[k] ? faces[k] + '.png' : k + '.jpg')),
+        load(
+          k,
+          'reel/' +
+            (faces[k]
+              ? faces[k] + '.png'
+              : k + (id === 'fcb' ? '.jpg?v=2' : '.jpg')),
+        ),
       ),
   ])
   const img = (k) => (assets.get(k)?.naturalWidth ? assets.get(k) : null)
