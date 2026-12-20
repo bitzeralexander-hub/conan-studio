@@ -7,7 +7,7 @@ async function studio(browser, width) {
     isMobile: true,
     hasTouch: true,
   })
-  page.on('pageerror', (e) => console.error(e.message))
+  page.on('pageerror', (e) => { throw e })
   if (!process.env.STUDIO_URL)
     await page.route(target + '**', (route) => {
       const file = route.request().url().slice(target.length) || 'index.html'

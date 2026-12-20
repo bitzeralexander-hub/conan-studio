@@ -315,6 +315,7 @@ app.addEventListener('click', async (e) => {
   const b = e.target.closest('button')
   if (!b) return
   const a = b.dataset.a
+  if (!a) return
   if (Object.hasOwn(topics, a)) {
     topic = a
     page = 0
