@@ -108,7 +108,7 @@ export function placement({
     cancelAnimationFrame(raf)
     video.pause()
     play.textContent = 'Vorschau'
-    target.hidden = commandMode || !!selected?.hidden
+    target.hidden = !!selected?.hidden
   }
   async function preview() {
     if (!selected || busy || closed) return
@@ -215,7 +215,7 @@ export function placement({
   $('header button').onclick = close
   function draw() {
     if (!selected || closed || busy || playing) return
-    target.hidden = commandMode || !!selected.hidden
+    target.hidden = !!selected.hidden
     box = reel.compose(selected.key, selected.offset)
     if (selected.hidden) reel.compose('clear')
     if (!box) return
@@ -288,10 +288,10 @@ export function placement({
       b.onclick = () => choose(e)
       list.append(b)
     }
-    $('.pl-time').hidden = !raw || commandMode
+    $('.pl-time').hidden = !raw
     status.hidden = commandMode
     if (commandMode)
-      feedback.textContent = 'Beschreibe eine Änderung am gewählten Bild.'
+      feedback.textContent = 'Bild oder Zeitbalken ziehen oder Änderung eingeben.'
     save.disabled = false
     choose(pictures[0])
   })
@@ -320,10 +320,21 @@ export function placement({
     )
       status.textContent = 'Bei Überschneidungen liegt dieses Bild vorne.'
   }
+  function rememberSelection() {
+    if (commandMode) {
+      history.push({
+        targets: [selected],
+        old: [structuredClone(selected)],
+        focus: selected,
+      })
+      undo.disabled = false
+    }
+  }
   function draggable(el, temporal) {
     let drag
     el.onpointerdown = (e) => {
       if (!selected || busy || !e.isPrimary || e.button !== 0) return
+      if (playing) stopPreview()
       el.setPointerCapture(e.pointerId)
       drag = {
         x: e.clientX,
@@ -337,6 +348,10 @@ export function placement({
       if (!drag || !el.hasPointerCapture(e.pointerId)) return
       const x = e.clientX - drag.x,
         y = e.clientY - drag.y
+      if (!drag.moved && (x || y)) {
+        rememberSelection()
+        drag.moved = true
+      }
       if (temporal) shift(drag.start + (x / track.clientWidth) * duration)
       else
         move(
@@ -346,7 +361,9 @@ export function placement({
     }
     el.onlostpointercapture = () => (drag = null)
     el.onkeydown = (e) => {
-      if (!selected || !e.key.startsWith('Arrow')) return
+      if (!selected || busy || !e.key.startsWith('Arrow')) return
+      if (playing) stopPreview()
+      rememberSelection()
       e.preventDefault()
       const dx = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft'),
         dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
@@ -363,14 +380,7 @@ export function placement({
   reset.onclick = () => {
     if (!selected) return
     stopPreview()
-    if (commandMode) {
-      history.push({
-        targets: [selected],
-        old: [structuredClone(selected)],
-        focus: selected,
-      })
-      undo.disabled = false
-    }
+    rememberSelection()
     selected.offset = {}
     for (const k of ['zoom', 'fadeIn', 'fadeOut', 'hidden']) delete selected[k]
     if (commandMode) feedback.textContent = 'Auswahl zurückgesetzt'
