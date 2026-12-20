@@ -1,15 +1,33 @@
-import { createElement, X, Video, VideoOff, PencilLine, SlidersHorizontal, Pause, Play, RotateCcw, Share, Download, Check, ChevronDown } from 'lucide'
+import {
+  createElement,
+  X,
+  Video,
+  VideoOff,
+  PencilLine,
+  SlidersHorizontal,
+  Pause,
+  Play,
+  RotateCcw,
+  Share,
+  Download,
+  Check,
+  ChevronDown,
+} from 'lucide'
 import './prompter.css'
 
-const clock = seconds => [Math.floor(seconds / 60), Math.floor(seconds % 60)]
-  .map(n => String(n).padStart(2, '0')).join(':')
+const clock = (seconds) =>
+  [Math.floor(seconds / 60), Math.floor(seconds % 60)]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':')
 
 function button(icon, label, action, withText = false) {
   const b = document.createElement('button')
   b.type = 'button'
   b.setAttribute('aria-label', label)
   b.title = label
-  b.append(createElement(icon, { 'aria-hidden': 'true', width: 21, height: 21 }))
+  b.append(
+    createElement(icon, { 'aria-hidden': 'true', width: 21, height: 21 }),
+  )
   if (withText) b.append(label)
   b.addEventListener('click', action)
   return b
@@ -17,16 +35,27 @@ function button(icon, label, action, withText = false) {
 
 function cameraError(e) {
   if (!window.isSecureContext) return 'Kamera und Mikrofon benötigen HTTPS.'
-  if (e.name === 'NotAllowedError') return 'Kamera und Mikrofon in den Website-Einstellungen erlauben.'
-  if (e.name === 'NotFoundError') return 'Keine Kamera oder kein Mikrofon gefunden.'
-  if (e.name === 'NotReadableError') return 'Kamera oder Mikrofon ist gerade belegt.'
+  if (e.name === 'NotAllowedError')
+    return 'Kamera und Mikrofon in den Website-Einstellungen erlauben.'
+  if (e.name === 'NotFoundError')
+    return 'Keine Kamera oder kein Mikrofon gefunden.'
+  if (e.name === 'NotReadableError')
+    return 'Kamera oder Mikrofon ist gerade belegt.'
   return 'Kamera und Mikrofon sind gerade nicht verfügbar.'
 }
 
 function newRecorder(stream) {
-  for (const mimeType of ['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']) {
+  for (const mimeType of [
+    'video/mp4',
+    'video/webm;codecs=vp8,opus',
+    'video/webm',
+  ]) {
     if (!MediaRecorder.isTypeSupported?.(mimeType)) continue
-    try { return new MediaRecorder(stream, { mimeType }) } catch { /* Try the next supported container. */ }
+    try {
+      return new MediaRecorder(stream, { mimeType })
+    } catch {
+      /* Try the next supported container. */
+    }
   }
   return new MediaRecorder(stream)
 }
@@ -69,20 +98,42 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
       <div class="csp-actions"></div>
     </div>`
   el.append(root)
-  const $ = s => root.querySelector(s)
-  const live = $('.csp-live'), player = $('.csp-review video'), script = $('.csp-script')
+  const $ = (s) => root.querySelector(s)
+  const live = $('.csp-live'),
+    player = $('.csp-review video'),
+    script = $('.csp-script')
   const [speed, size] = root.querySelectorAll('input')
-  const editor = $('.csp-editor'), input = $('textarea'), start = $('.csp-start')
-  const message = $('.csp-message'), panel = $('.csp-panel'), count = $('.csp-count')
+  const editor = $('.csp-editor'),
+    input = $('textarea'),
+    start = $('.csp-start')
+  const message = $('.csp-message'),
+    panel = $('.csp-panel'),
+    count = $('.csp-count')
   const originalFocus = document.activeElement
   const oldOverflow = document.body.style.overflow
   document.body.style.overflow = 'hidden'
-  let stage = 'idle', disposed = false, request = 0, stream, recorder, file, url, saved = false
-  let words = [], cursor = 0, painted = -1, elapsed = 0, last = 0, raf = 0, countdown = 0
-  let info = '', interrupted = '', wakeLock, lockPending = false
+  let stage = 'idle',
+    disposed = false,
+    request = 0,
+    stream,
+    recorder,
+    file,
+    url,
+    saved = false
+  let words = [],
+    cursor = 0,
+    painted = -1,
+    elapsed = 0,
+    last = 0,
+    raf = 0,
+    countdown = 0
+  let info = '',
+    interrupted = '',
+    wakeLock,
+    lockPending = false
 
   const active = () => stage === 'running' || stage === 'paused'
-  const estimate = (n = words.length) => Math.round(n * 60 / +speed.value)
+  const estimate = (n = words.length) => Math.round((n * 60) / +speed.value)
   function showMessage(s) {
     message.textContent = s
     message.hidden = !s
@@ -91,22 +142,25 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
   function paint(force = false) {
     const n = Math.min(words.length, Math.floor(cursor))
     if (force || n !== painted) {
-      if (n < painted) words.forEach(w => w.classList.remove('read', 'now'))
+      if (n < painted) words.forEach((w) => w.classList.remove('read', 'now'))
       if (words[painted]) words[painted].classList.remove('now')
-      for (let i = n < painted ? 0 : Math.max(0, painted); i < n; i++) words[i].classList.add('read')
+      for (let i = n < painted ? 0 : Math.max(0, painted); i < n; i++)
+        words[i].classList.add('read')
       words[n]?.classList.add('now')
       const current = words[n] || words.at(-1)
-      script.style.transform = 'translateY(-' + (current?.offsetTop || 0) + 'px)'
+      script.style.transform =
+        'translateY(-' + (current?.offsetTop || 0) + 'px)'
       painted = n
     }
-    const timer = active() || stage === 'saving' ? clock(elapsed / 1000) : clock(estimate())
+    const timer =
+      active() || stage === 'saving' ? clock(elapsed / 1000) : clock(estimate())
     if ($('.csp-time').textContent !== timer) $('.csp-time').textContent = timer
   }
 
   function setText(value) {
     text = value
     script.replaceChildren()
-    words = (value.match(/\S+/gu) || []).map(token => {
+    words = (value.match(/\S+/gu) || []).map((token) => {
       const w = document.createElement('span')
       w.textContent = token
       script.append(w, ' ')
@@ -132,7 +186,7 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
     if (stage !== 'running' || disposed) return
     const dt = Math.max(0, now - last)
     elapsed += dt
-    cursor = Math.min(words.length, cursor + dt * +speed.value / 60000)
+    cursor = Math.min(words.length, cursor + (dt * +speed.value) / 60000)
     last = now
     paint()
     if (!recorder && cursor >= words.length) return stop()
@@ -147,10 +201,15 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
       if (disposed || !active()) await lock.release()
       else {
         wakeLock = lock
-        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = undefined })
+        lock.addEventListener('release', () => {
+          if (wakeLock === lock) wakeLock = undefined
+        })
       }
-    } catch { /* Low-power mode can deny a screen lock. */ }
-    finally { lockPending = false }
+    } catch {
+      /* Low-power mode can deny a screen lock. */
+    } finally {
+      lockPending = false
+    }
   }
 
   function stopClock() {
@@ -174,15 +233,35 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
     close.disabled = stage === 'saving'
     close.title = recorder ? 'Aufnahme beenden' : 'Schließen'
     close.setAttribute('aria-label', close.title)
-    $('.csp-state').textContent = ({
-      saving: 'Speichern', countdown: 'Bereit', request: 'Kamera',
-      running: recorder ? 'REC' : 'Probe', paused: 'Pause'
-    })[stage] || (ready ? 'Video' : 'Probe')
-    const label = counting ? 'Abbrechen' : active() ? 'Stopp' : busy ? 'Bitte warten' : ready ? 'Aufnehmen' : 'Probe starten'
+    $('.csp-state').textContent =
+      {
+        saving: 'Speichern',
+        countdown: 'Bereit',
+        request: 'Kamera',
+        running: recorder ? 'REC' : 'Probe',
+        paused: 'Pause',
+      }[stage] || (ready ? 'Video' : 'Probe')
+    const label = counting
+      ? 'Abbrechen'
+      : active()
+        ? 'Stopp'
+        : busy
+          ? 'Bitte warten'
+          : ready
+            ? 'Aufnehmen'
+            : 'Probe starten'
     start.disabled = busy || !words.length
     start.setAttribute('aria-label', label)
     $('.csp-hint').textContent = !words.length ? 'Skript hinzufügen' : label
-    $('.csp-aux').replaceChildren(active() ? (stage === 'paused' ? resume : pause) : stream ? cameraOff : cameraOn)
+    $('.csp-aux').replaceChildren(
+      active()
+        ? stage === 'paused'
+          ? resume
+          : pause
+        : stream
+          ? cameraOff
+          : cameraOn,
+    )
     for (const b of [cameraOn, cameraOff]) b.disabled = busy || counting
     adjust.disabled = counting || stage === 'saving'
     if (counting || stage === 'saving') panel.hidden = true
@@ -193,7 +272,10 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
 
   function releaseCamera() {
     request++
-    stream?.getTracks().forEach(t => { t.onended = null; t.stop() })
+    stream?.getTracks().forEach((t) => {
+      t.onended = null
+      t.stop()
+    })
     stream = undefined
     live.srcObject = null
   }
@@ -207,28 +289,36 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
     render()
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       stage = 'idle'
-      info = !window.isSecureContext ? cameraError({}) : 'Videoaufnahme wird hier nicht unterstützt. Du kannst ohne Kamera proben.'
+      info = !window.isSecureContext
+        ? cameraError({})
+        : 'Videoaufnahme wird hier nicht unterstützt. Du kannst ohne Kamera proben.'
       return render()
     }
     try {
       const portrait = window.innerHeight > window.innerWidth
       const captured = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'user' }, width: { ideal: portrait ? 1080 : 1920 }, height: { ideal: portrait ? 1920 : 1080 }, frameRate: { ideal: 30 } },
-        audio: true
+        video: {
+          facingMode: { ideal: 'user' },
+          width: { ideal: portrait ? 1080 : 1920 },
+          height: { ideal: portrait ? 1920 : 1080 },
+          frameRate: { ideal: 30 },
+        },
+        audio: true,
       })
       if (disposed || request !== ticket) {
-        captured.getTracks().forEach(t => t.stop())
+        captured.getTracks().forEach((t) => t.stop())
         return
       }
       stream = captured
-      for (const t of stream.getTracks()) t.onended = () => {
-        if (disposed || stream !== captured) return
-        interrupted = 'Kamera oder Mikrofon wurde getrennt.'
-        if (active() || stage === 'countdown') stop()
-        releaseCamera()
-        info = interrupted
-        render()
-      }
+      for (const t of stream.getTracks())
+        t.onended = () => {
+          if (disposed || stream !== captured) return
+          interrupted = 'Kamera oder Mikrofon wurde getrennt.'
+          if (active() || stage === 'countdown') stop()
+          releaseCamera()
+          info = interrupted
+          render()
+        }
       // Only the camera stream goes to MediaRecorder. The text is a separate DOM layer.
       live.muted = true
       live.srcObject = captured
@@ -259,8 +349,12 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
       try {
         const take = newRecorder(stream)
         recorder = take
-        take.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
-        take.onerror = () => { interrupted = 'Aufnahme unterbrochen. Bitte prüfe den Take.' }
+        take.ondataavailable = (e) => {
+          if (e.data.size) chunks.push(e.data)
+        }
+        take.onerror = () => {
+          interrupted = 'Aufnahme unterbrochen. Bitte prüfe den Take.'
+        }
         take.onstop = () => {
           if (disposed || recorder !== take) return
           stopClock()
@@ -272,7 +366,9 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
             reset()
             return render()
           }
-          const type = (chunks[0].type || take.mimeType || 'video/mp4').split(';')[0]
+          const type = (chunks[0].type || take.mimeType || 'video/mp4').split(
+            ';',
+          )[0]
           const ext = type.includes('webm') ? 'webm' : 'mp4'
           file = new File(chunks, 'Conan-' + Date.now() + '.' + ext, { type })
           url = URL.createObjectURL(file)
@@ -280,9 +376,18 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
           player.src = url
           download.href = url
           download.download = file.name
-          try { share.hidden = !navigator.share || !navigator.canShare?.({ files: [file] }) }
-          catch { share.hidden = true }
-          $('.csp-file').textContent = interrupted || (ext.toUpperCase() + ' · ' + (file.size / 1e6).toFixed(1).replace('.', ',') + ' MB · Nur auf diesem Gerät')
+          try {
+            share.hidden =
+              !navigator.share || !navigator.canShare?.({ files: [file] })
+          } catch {
+            share.hidden = true
+          }
+          $('.csp-file').textContent =
+            interrupted ||
+            ext.toUpperCase() +
+              ' · ' +
+              (file.size / 1e6).toFixed(1).replace('.', ',') +
+              ' MB · Nur auf diesem Gerät'
           stage = 'review'
           render()
         }
@@ -290,7 +395,8 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
       } catch {
         recorder = undefined
         rehearse()
-        info = 'Aufnahme konnte nicht starten. Versuche es erneut oder probe ohne Kamera.'
+        info =
+          'Aufnahme konnte nicht starten. Versuche es erneut oder probe ohne Kamera.'
         return render()
       }
     }
@@ -330,7 +436,9 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
         raf = requestAnimationFrame(tick)
       }
       render()
-    } catch { showMessage('Pause nicht verfügbar. Bitte Aufnahme stoppen.') }
+    } catch {
+      showMessage('Pause nicht verfügbar. Bitte Aufnahme stoppen.')
+    }
   }
 
   function stop() {
@@ -355,7 +463,11 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
   }
 
   function discard() {
-    return !file || saved || confirm('Der Take wurde noch nicht gespeichert. Trotzdem verwerfen?')
+    return (
+      !file ||
+      saved ||
+      confirm('Der Take wurde noch nicht gespeichert. Trotzdem verwerfen?')
+    )
   }
 
   function quit() {
@@ -405,40 +517,66 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
     render()
     edit.focus()
   })
-  const save = button(Check, 'Sichern', async () => {
-    const next = input.value.trim()
-    if (!next) return
-    save.disabled = cancel.disabled = input.disabled = true
-    try {
-      await onSave?.(next)
-      if (disposed) return
-      editor.hidden = true
-      setText(next)
-      render()
-      edit.focus()
-    } catch { $('.csp-editinfo').textContent = 'Text konnte nicht gespeichert werden. Bitte erneut versuchen.' }
-    finally { save.disabled = cancel.disabled = input.disabled = false }
-  }, true)
+  const save = button(
+    Check,
+    'Sichern',
+    async () => {
+      const next = input.value.trim()
+      if (!next) return
+      save.disabled = cancel.disabled = input.disabled = true
+      try {
+        await onSave?.(next)
+        if (disposed) return
+        editor.hidden = true
+        setText(next)
+        render()
+        edit.focus()
+      } catch {
+        $('.csp-editinfo').textContent =
+          'Text konnte nicht gespeichert werden. Bitte erneut versuchen.'
+      } finally {
+        save.disabled = cancel.disabled = input.disabled = false
+      }
+    },
+    true,
+  )
   $('.csp-editbar').prepend(cancel)
   $('.csp-editbar').append(save)
   $('.csp-reviewbar').append(button(X, 'Schließen', quit))
   const download = document.createElement('a')
-  download.append(createElement(Download, { 'aria-hidden': 'true', width: 20, height: 20 }), 'Download')
-  download.addEventListener('click', () => { saved = true })
-  const share = button(Share, 'Teilen', async () => {
-    try {
-      await navigator.share({ files: [file] })
-      saved = true
-    } catch (e) {
-      if (e.name !== 'AbortError') $('.csp-file').textContent = 'Teilen fehlgeschlagen. Nutze den Download.'
-    }
-  }, true)
-  const retake = button(RotateCcw, 'Erneut', () => {
-    if (!discard()) return
-    clearFile()
-    reset()
-    getCamera()
-  }, true)
+  download.append(
+    createElement(Download, { 'aria-hidden': 'true', width: 20, height: 20 }),
+    'Download',
+  )
+  download.addEventListener('click', () => {
+    saved = true
+  })
+  const share = button(
+    Share,
+    'Teilen',
+    async () => {
+      try {
+        await navigator.share({ files: [file] })
+        saved = true
+      } catch (e) {
+        if (e.name !== 'AbortError')
+          $('.csp-file').textContent =
+            'Teilen fehlgeschlagen. Nutze den Download.'
+      }
+    },
+    true,
+  )
+  const retake = button(
+    RotateCcw,
+    'Erneut',
+    () => {
+      if (!discard()) return
+      clearFile()
+      reset()
+      getCamera()
+    },
+    true,
+  )
   $('.csp-actions').append(retake, download, share)
 
   function background(event) {

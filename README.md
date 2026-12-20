@@ -1,0 +1,24 @@
+# Conan Studio
+
+[Web-App öffnen](https://bitzeralexander-hub.github.io/conan-studio/)
+
+Mobiler Prototyp für den 14. Bundesliga-Spieltag 2026/27. Bayern gegen Bremen und Leipzig gegen Dortmund enthalten redaktionelle Skripte, gekürzte und sprachlich bereinigte Creator-Transkripte, Schlüsselszenen, Fanreaktionen und verlinkte Berichte. Die Berichte sind eine Momentaufnahme. Es gibt keinen Live-Feed und keine vorinstallierten TV-Kommentare.
+
+## Ein Spiel verarbeiten
+
+1. Spiel wählen. In Chrome am Computer unter Import die eigene Datei öffnen oder eine freigegebene Quelle mit Ton teilen. Für die Videoaufnahme Speicher einplanen, bei 90 Minuten ungefähr 1 GB. Den Computer am Strom lassen, Ruhezustand vermeiden und den Tab geöffnet halten.
+2. Aufnahme stoppen und lokal sichern. Die Aufnahme geht beim Schließen verloren. Danach transkribieren. Das mehrsprachige Whisper-Modell wird beim ersten Start von Hugging Face geladen. Die Verarbeitung erfolgt im Browser in 26-Sekunden-Abschnitten. Bei einer langen Partie ist ein Computer empfehlenswert. Das Modell trennt keine einzelnen Sprecher. Namen, Zeiten und abgeschnittene Wörter an Abschnittsgrenzen prüfen.
+3. Transkript übernehmen und per Download als TXT sichern. Für das iPhone per AirDrop übertragen, in Safari dasselbe Spiel auswählen und die TXT-Datei importieren. VTT und SRT funktionieren ebenfalls. Es gibt keine automatische Synchronisierung.
+4. Über Suchfeld und Stichwortfilter die Passagen wählen. Das Plus setzt sie vor die Schlussfrage. Mit der Skriptansicht kürzen oder umformulieren. Die Vorschau schätzt die Dauer mit 155 Wörtern pro Minute.
+5. In Safari den Prompter öffnen und Zugriff erlauben. Innerhalb des Countdowns ausrichten. Tempo und Größe anpassen. Die Markierung läuft zeitgesteuert. Nach dem Stopp den Take speichern oder teilen. Die Bedienelemente und der Text erscheinen nicht im Video.
+6. Über das Teilen-Menü in Safari lässt sich das Studio zum Home-Bildschirm hinzufügen.
+
+## Entwicklung
+
+Node 24. Nach npm ci mit npm run dev starten. npm run build erstellt dist. Die Tests setzen lokal Google Chrome und Playwright-WebKit voraus. Mit npx playwright install webkit und npm test ausführen. Für einen Test der öffentlichen Version STUDIO_URL auf die obige URL mit abschließendem Schrägstrich setzen.
+
+Das Deployment erfolgt nach dem Commit über bash scripts/deploy.sh. Das Skript publiziert nur den Inhalt von dist auf gh-pages. Die Quellen liegen auf main. Keine Produktionsmedien oder persönlichen Einstellungen in public ablegen.
+
+## Nachweise
+
+Die Berichte und Diskussionen sind pro Spiel verlinkt. Archivbilder der Stadien und Lizenzhinweise stehen unter Info. Wappen von Wikimedia Commons (FC Bayern und Werder) und FotMob (RB Leipzig und BVB).
