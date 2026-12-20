@@ -22,3 +22,9 @@ Das Deployment erfolgt nach dem Commit über bash scripts/deploy.sh. Das Skript 
 ## Nachweise
 
 Die Berichte und Diskussionen sind pro Spiel verlinkt. Archivbilder der Stadien und Lizenzhinweise stehen unter Info. Wappen von Wikimedia Commons (FC Bayern und Werder) und FotMob (RB Leipzig und BVB).
+
+## Regie im Prompter
+
+Mit ?take=fcb oder ?take=bvb startet die jeweilige Kameraansicht direkt. Die Einblendungen hängen an Stichworten des aktuellen Skripts und folgen dem Lesetempo. Sie erkennen die Stimme nicht. Während der Aufnahme lässt sich der Lesepunkt durch Antippen eines sichtbaren Wortes ändern. Die Kamera und die Grafiken werden auf einer gemeinsamen 1080 × 1920 Zeichenfläche kombiniert. Der Lesetext bleibt separat. Browser ohne captureStream zeigen vor der Aufnahme einen Hinweis auf die reine Kameradatei.
+
+Die Spielerporträts stammen aus dem transparenten FotMob-Bestand (images.fotmob.com/image_resources/playerimages, ID im Dateinamen). Standbilder sind Ausschnitte der bestehenden Fassungen V9 und V10. Bayern-Bilder von Getty Images und imago über den FC Bayern sowie Das Erste/Sportschau. Leipzig-Bilder aus dem bisherigen Instagram-Beitrag. Vor Veröffentlichung der Videos die jeweiligen Bildrechte klären.

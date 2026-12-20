@@ -14,6 +14,7 @@ import {
   ChevronDown,
 } from 'lucide'
 import './prompter.css'
+import { createReel } from './reel.js'
 
 const clock = (seconds) =>
   [Math.floor(seconds / 60), Math.floor(seconds % 60)]
@@ -46,13 +47,18 @@ function cameraError(e) {
 
 function newRecorder(stream) {
   for (const mimeType of [
+    'video/mp4;codecs=avc1.42E028,mp4a.40.2',
     'video/mp4',
     'video/webm;codecs=vp8,opus',
     'video/webm',
   ]) {
     if (!MediaRecorder.isTypeSupported?.(mimeType)) continue
     try {
-      return new MediaRecorder(stream, { mimeType })
+      return new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 8000000,
+        audioBitsPerSecond: 160000,
+      })
     } catch {
       /* Try the next supported container. */
     }
@@ -60,7 +66,7 @@ function newRecorder(stream) {
   return new MediaRecorder(stream)
 }
 
-export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
+export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
   const root = document.createElement('div')
   root.className = 'csp'
   root.setAttribute('role', 'dialog')
@@ -75,6 +81,7 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
         <div class="csp-right"></div>
       </div>
       <div class="csp-window"><div class="csp-script"></div></div>
+      <div class="csp-frame"><canvas width="1080" height="1920" aria-label="Vorschau mit Spielszenen"></canvas></div>
       <div class="csp-count" role="status" hidden></div>
       <div class="csp-foot">
         <div class="csp-panel" hidden>
@@ -132,6 +139,16 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
     wakeLock,
     lockPending = false
 
+  const canvas = $('canvas')
+  const reel = createReel(canvas, live, match, () => ({ cursor, stage }))
+  const compositing = typeof canvas.captureStream === 'function'
+  let loaded = false
+  reel.ready.then(() => {
+    if (!disposed) {
+      loaded = true
+      render()
+    }
+  })
   const active = () => stage === 'running' || stage === 'paused'
   const estimate = (n = words.length) => Math.round((n * 60) / +speed.value)
   function showMessage(s) {
@@ -158,6 +175,7 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
   }
 
   function setText(value) {
+    reel.setText(value)
     text = value
     script.replaceChildren()
     words = (value.match(/\S+/gu) || []).map((token) => {
@@ -220,6 +238,7 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
   }
 
   function render() {
+    reel.refresh()
     root.dataset.stage = stage
     root.classList.toggle('has-camera', !!stream)
     const busy = stage === 'saving' || stage === 'request'
@@ -250,7 +269,7 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
           : ready
             ? 'Aufnehmen'
             : 'Probe starten'
-    start.disabled = busy || !words.length
+    start.disabled = busy || !words.length || !loaded
     start.setAttribute('aria-label', label)
     $('.csp-hint').textContent = !words.length ? 'Skript hinzufügen' : label
     $('.csp-aux').replaceChildren(
@@ -266,11 +285,19 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
     adjust.disabled = counting || stage === 'saving'
     if (counting || stage === 'saving') panel.hidden = true
     adjust.setAttribute('aria-expanded', String(!panel.hidden))
-    showMessage(idle ? info : '')
+    if (!loaded) $('.csp-hint').textContent = 'Spielbilder laden …'
+    const hint =
+      !compositing && ready
+        ? 'Nur Vorschau mit Bildern. Aufnahme ohne Einblendungen.'
+        : reel.failed
+          ? 'Einige Bilder fehlen. Bitte bei Bedarf neu laden.'
+          : ''
+    showMessage(idle ? info || hint : '')
     paint(true)
   }
 
   function releaseCamera() {
+    reel.release()
     request++
     stream?.getTracks().forEach((t) => {
       t.onended = null
@@ -319,7 +346,7 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
           info = interrupted
           render()
         }
-      // Only the camera stream goes to MediaRecorder. The text is a separate DOM layer.
+      // Camera feeds the portrait canvas. The reading text stays outside the recording.
       live.muted = true
       live.srcObject = captured
       await live.play()
@@ -347,7 +374,7 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
     if (stream) {
       const chunks = []
       try {
-        const take = newRecorder(stream)
+        const take = newRecorder(compositing ? reel.capture(stream) : stream)
         recorder = take
         take.ondataavailable = (e) => {
           if (e.data.size) chunks.push(e.data)
@@ -489,6 +516,15 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
   const cameraOn = button(Video, 'Kamera aktivieren', getCamera)
   const pause = button(Pause, 'Pausieren', togglePause)
   const resume = button(Play, 'Fortsetzen', togglePause)
+  script.addEventListener('click', (e) => {
+    if (!active()) return
+    const index = words.indexOf(e.target)
+    if (index >= 0) {
+      cursor = index
+      paint(true)
+      reel.refresh()
+    }
+  })
   const adjust = button(SlidersHorizontal, 'Tempo und Schriftgröße', () => {
     panel.hidden = !panel.hidden
     adjust.setAttribute('aria-expanded', String(!panel.hidden))
@@ -597,6 +633,7 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
   function cleanup() {
     if (disposed) return
     disposed = true
+    reel.destroy()
     observer.disconnect()
     window.removeEventListener('resize', relayout)
     window.removeEventListener('pagehide', background)
@@ -612,7 +649,8 @@ export function mountPrompter(el, { text = '', onClose, onSave } = {}) {
 
   settings()
   setText(text || '')
-  close.focus({ preventScroll: true })
+  root.tabIndex = -1
+  root.focus({ preventScroll: true })
   getCamera()
   return cleanup
 }

@@ -237,6 +237,7 @@ function open(mode) {
   document.body.classList.add('lock')
   if (mode === 'camera')
     cleanup = mountPrompter(overlay, {
+      match: m,
       text: data.script,
       onClose: close,
       onSave: (t) => {
@@ -269,11 +270,12 @@ function open(mode) {
   if (mode === 'help') {
     overlay.innerHTML = `<section class="panel help"><div class="heading"><h1>Conan Studio</h1>${btn('close', icon(X), 'round', 'Schließen')}</div>
  <p>Wähle ein Spiel. Übernimm Szenen mit + ins Skript oder lade den Kommentarton unter Import. Für eine ganze Partie empfiehlt sich ein Computer. Übertrage das exportierte Transkript als Textdatei auf dein iPhone.</p>
- <p>In Safari über Teilen und „Zum Home-Bildschirm“ installieren. Erlaube Kamera und Mikrofon im Prompter. Die grüne Markierung folgt deinem eingestellten Lesetempo.</p>
+ <p>In Safari über Teilen und „Zum Home-Bildschirm“ installieren. Erlaube Kamera und Mikrofon im Prompter. Die grüne Markierung und die Einblendungen folgen deinem Lesetempo. Tippe während der Aufnahme auf ein sichtbares Wort, um dort weiterzumachen. Nur das Hochformatbild und der Mikrofonton werden gespeichert.</p>
  <p>Skripte und importierte Texte bleiben im jeweiligen Browser. Sichere Aufnahmen und Exporte über „Dateien“. Es gibt keine automatische Synchronisierung.</p>
  <h2>Bildnachweise</h2><p>Archivbilder der Stadien, im Layout beschnitten und abgedunkelt.</p>
  ${ext('https://commons.wikimedia.org/wiki/File:Allianz_Arena_during_a_match_between_Bayern_Munich_and_1860_Munich.jpg', 'München · Tobias Kage')} ${ext('https://creativecommons.org/licenses/by-sa/3.0/', 'CC BY-SA 3.0')}
  ${ext('https://commons.wikimedia.org/wiki/File:Red_Bull_Arena_Inside3.JPG', 'Leipzig · Jacktd')} ${ext('https://creativecommons.org/licenses/by-sa/3.0/de/', 'CC BY-SA 3.0 DE')}
+ <p>Spielerporträts von FotMob. Standbilder aus Conans Leipzig-Reel und dem Bayern-Schnitt mit Bildern von Getty Images und imago über den FC Bayern sowie der Sportschau. Nutzungsrechte vor Veröffentlichung prüfen.</p>
  <p>Vereinswappen von Wikimedia Commons und FotMob. Alle Marken gehören ihren jeweiligen Inhabern.</p></section>`
     overlay.querySelector('button').onclick = close
   }
@@ -424,5 +426,9 @@ app.addEventListener('click', async (e) => {
         'ca. ' + duration() + ' Sek.'
   }
 })
+const direct = new URLSearchParams(location.search).get('take')
+const selected = matches.find((x) => x.id === direct)
+if (selected) m = selected
 read()
 render()
+if (selected) open('camera')

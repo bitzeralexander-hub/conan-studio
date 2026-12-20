@@ -7,7 +7,9 @@ async function studio(browser, width) {
     isMobile: true,
     hasTouch: true,
   })
-  page.on('pageerror', (e) => { throw e })
+  page.on('pageerror', (e) => {
+    throw e
+  })
   if (!process.env.STUDIO_URL)
     await page.route(target + '**', (route) => {
       const file = route.request().url().slice(target.length) || 'index.html'
@@ -86,13 +88,39 @@ test('Aufnahme mit Testkamera', async () => {
     await p.getByText('Prompter starten').click()
     await p.getByRole('button', { name: 'Aufnehmen', exact: true }).click()
     await expect(p.locator('.csp-state')).toHaveText('REC', { timeout: 8000 })
-    await p.waitForTimeout(1400)
+    await expect(p.locator('canvas')).toHaveAttribute('data-cue', 'upa')
+    await expect(p.locator('canvas')).toHaveAttribute('data-cue', 'kane', {
+      timeout: 6500,
+    })
+    await p.waitForTimeout(500)
     await p.getByRole('button', { name: 'Stopp', exact: true }).click()
     await expect(p.locator('.csp-review')).toBeVisible()
+    await expect
+      .poll(() =>
+        p
+          .locator('.csp-review video')
+          .evaluate((v) => [v.videoWidth, v.videoHeight]),
+      )
+      .toEqual([1080, 1920])
     await expect(p.locator('.csp-review video')).toHaveAttribute(
       'src',
       /^blob:/,
     )
+  } finally {
+    await b.close()
+  }
+})
+test('iPad im Querformat mit Leipziger Spielbildern', async () => {
+  const b = await webkit.launch()
+  try {
+    const p = await studio(b, 1180)
+    await p.locator('[data-a=bvb]').click()
+    await p.locator('[data-a=camera]').first().click()
+    await expect(p.locator('canvas')).toHaveAttribute('data-cue', 'loss')
+    const box = await p.locator('canvas').boundingBox()
+    expect(box.x).toBeGreaterThan(560)
+    expect(box.height).toBeGreaterThan(600)
+    await p.screenshot({ path: test.info().outputPath('ipad.png') })
   } finally {
     await b.close()
   }
