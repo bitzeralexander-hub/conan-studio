@@ -1,5 +1,6 @@
 import { test, expect, webkit, chromium } from '@playwright/test'
 import path from 'node:path'
+import { alignment } from './src/voice.js'
 const target = process.env.STUDIO_URL || 'https://test.local/conan-studio/'
 async function studio(browser, width) {
   const page = await browser.newPage({
@@ -86,6 +87,8 @@ test('Aufnahme mit Testkamera', async () => {
   try {
     const p = await studio(b, 390)
     await p.getByText('Prompter starten').click()
+    await p.locator('.csp-follow').click()
+    await expect(p.locator('.csp-follow')).toHaveText('Tempo')
     await p.getByRole('button', { name: 'Aufnehmen', exact: true }).click()
     await expect(p.locator('.csp-state')).toHaveText('REC', { timeout: 8000 })
     await expect(p.locator('canvas')).toHaveAttribute('data-cue', 'upa')
@@ -118,10 +121,37 @@ test('iPad im Querformat mit Leipziger Spielbildern', async () => {
     await p.locator('[data-a=camera]').first().click()
     await expect(p.locator('canvas')).toHaveAttribute('data-cue', 'loss')
     const box = await p.locator('canvas').boundingBox()
-    expect(box.x).toBeGreaterThan(560)
+    const band = await p.locator('.csp-window').boundingBox()
+    expect(box.x).toBe(0)
+    expect(band.width).toBe(box.width)
+    expect(band.y).toBeGreaterThan(box.y)
+    expect(band.y + band.height).toBeLessThan(box.y + box.height)
+    expect(
+      await p
+        .locator('.csp-script')
+        .evaluate((el) => getComputedStyle(el).whiteSpace),
+    ).toBe('nowrap')
     expect(box.height).toBeGreaterThan(600)
     await p.screenshot({ path: test.info().outputPath('ipad.png') })
   } finally {
     await b.close()
   }
+})
+
+test('Namen reagieren auf Sprache, Wiederholungen und Pausen', () => {
+  const f = alignment(
+    'fcb',
+    'Dayot Upamecano hat so viele Tore wie Harry Kane.',
+  )
+  expect(f.update('', 0)).toEqual({ cursor: 0, face: null })
+  const a = f.update('da opa', 0)
+  expect(a.face).toBe('upa')
+  expect(f.update('da opa', a.cursor)).toEqual({ cursor: a.cursor, face: null })
+  const k = f.update('da opa hat so viele tore wie harry', a.cursor)
+  expect(k.face).toBe('kane')
+  expect(k.cursor).toBe(8)
+  const b = alignment('bvb', 'Antons Ellbogen und Ryersons Doppel-Crashout')
+  expect(b.update('anton', 0).face).toBe('anton')
+  expect(b.update('anton ellbogen und riese', 1).face).toBe('ryerson')
+  expect(b.update('nkunku', 4).face).toBe('nkunku')
 })

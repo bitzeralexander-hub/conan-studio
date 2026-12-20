@@ -25,6 +25,11 @@ Die Berichte und Diskussionen sind pro Spiel verlinkt. Archivbilder der Stadien 
 
 ## Regie im Prompter
 
-Mit ?take=fcb oder ?take=bvb startet die jeweilige Kameraansicht direkt. Die Einblendungen hängen an Stichworten des aktuellen Skripts und folgen dem Lesetempo. Sie erkennen die Stimme nicht. Während der Aufnahme lässt sich der Lesepunkt durch Antippen eines sichtbaren Wortes ändern. Die Kamera und die Grafiken werden auf einer gemeinsamen 1080 × 1920 Zeichenfläche kombiniert. Der Lesetext bleibt separat. Browser ohne captureStream zeigen vor der Aufnahme einen Hinweis auf die reine Kameradatei.
+Mit ?take=fcb oder ?take=bvb startet die jeweilige Kameraansicht direkt. Die Lesespur liegt quer über der Vorschau. Die Kameraansicht lädt für den Modus Stimme das deutsche Vosk-Modell (44 MiB). Das Mikrofon liefert Ton an die Aufnahme und die lokale Erkennung. Teilhypothesen werden mit dem Skript abgeglichen. Die Spielernamen der beiden Spiele lösen Porträts aus, sobald sie erkannt werden. Bei undeutlichen Namen oder freier Rede sind Verzögerungen und Fehlzuordnungen möglich. Der Schalter oben wechselt zu festem Tempo, auch während das Modell lädt. Ohne Kamera läuft die Probe zeitgesteuert. Während der Aufnahme lässt sich der Lesepunkt durch Antippen eines sichtbaren Wortes ändern. Die Kamera und die Grafiken werden auf einer gemeinsamen 1080 × 1920 Zeichenfläche kombiniert. Der Lesetext bleibt separat. Browser ohne captureStream zeigen vor der Aufnahme einen Hinweis auf die reine Kameradatei.
 
 Die Spielerporträts stammen aus dem transparenten FotMob-Bestand (images.fotmob.com/image_resources/playerimages, ID im Dateinamen). Standbilder sind Ausschnitte der bestehenden Fassungen V9 und V10. Bayern-Bilder von Getty Images und imago über den FC Bayern sowie Das Erste/Sportschau. Leipzig-Bilder aus dem bisherigen Instagram-Beitrag. Vor Veröffentlichung der Videos die jeweiligen Bildrechte klären.
+
+
+## Lokale Spracherkennung
+
+Vosk Browser von Ciaran O’Reilly und vosk-model-small-de-0.15 von Alpha Cephei Inc., Apache 2.0. Das unveränderte Modell aus https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip ist für den Browser als tar.gz neu verpackt. Lizenz in public/Vosk-LICENSE.txt und im Modellarchiv. Keine Übertragung von Sprachdaten an einen Erkennungsdienst.

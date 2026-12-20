@@ -16,7 +16,8 @@
     "@huggingface/transformers": "^3.8.1",
     "lucide": "^1.94.0",
     "mediabunny": "^1.66.8",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "vosk-browser": "^0.0.8"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1"
@@ -24,6 +25,7 @@
   "private": true,
   "overrides": {
     "sharp": "0.35.6",
-    "tar": "8.1.10"
+    "tar": "8.1.10",
+    "uuid": "11.1.1"
   }
 }

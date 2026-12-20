@@ -14,6 +14,7 @@ import {
   ChevronDown,
 } from 'lucide'
 import './prompter.css'
+import { voiceEngine } from './voice.js'
 import { createReel } from './reel.js'
 
 const clock = (seconds) =>
@@ -77,7 +78,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
     <div class="csp-stage">
       <div class="csp-toolbar">
         <div class="csp-left"></div>
-        <div class="csp-info"><span class="csp-state"></span><span class="csp-time"></span></div>
+        <div class="csp-info"><button class="csp-follow" type="button" aria-label="Sprachsteuerung"></button><span class="csp-state"></span><span class="csp-time"></span></div>
         <div class="csp-right"></div>
       </div>
       <div class="csp-window"><div class="csp-script"></div></div>
@@ -86,7 +87,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
       <div class="csp-foot">
         <div class="csp-panel" hidden>
           <label>Tempo <output class="csp-wpm"></output><input type="range" min="70" max="260" step="5" value="155"></label>
-          <label>Schrift <output class="csp-size"></output><input type="range" min="18" max="54" step="1" value="30"></label>
+          <label>Schrift <output class="csp-size"></output><input type="range" min="18" max="54" step="1" value="26"></label>
         </div>
         <div class="csp-message" role="status" hidden></div>
         <div class="csp-buttons"><div class="csp-aux"></div><button type="button" class="csp-start"><span></span></button><div class="csp-adjust"></div></div>
@@ -140,7 +141,47 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
     lockPending = false
 
   const canvas = $('canvas')
-  const reel = createReel(canvas, live, match, () => ({ cursor, stage }))
+  let voiceMode = true,
+    voiceStatus = 'cold'
+  const follow = $('.csp-follow')
+  const following = () => !!stream && voiceMode && voiceStatus === 'ready'
+  const engine = voiceEngine((status) => {
+    voiceStatus = status
+    if (status === 'failed') {
+      voiceMode = false
+      info = 'Spracherkennung nicht verfügbar. Das Lesetempo übernimmt.'
+    }
+    if (!disposed) render()
+  })
+  const reel = createReel(canvas, live, match, () => ({
+    cursor,
+    stage,
+    following: following(),
+  }))
+  follow.onclick = () => {
+    if (!stream || voiceStatus === 'failed') return
+    voiceMode = !voiceMode
+    if (voiceMode) {
+      engine.load()
+      if (active() && following()) listen()
+    } else engine.stop()
+    reel.clearVoice()
+    render()
+  }
+  function listen() {
+    engine.start(
+      stream,
+      match.id,
+      text,
+      () => ({ cursor, stage }),
+      (result) => {
+        if (!following()) return
+        cursor = result.cursor
+        if (result.face) reel.mention(result.face, cursor)
+        paint()
+      },
+    )
+  }
   const compositing = typeof canvas.captureStream === 'function'
   let loaded = false
   reel.ready.then(() => {
@@ -165,8 +206,14 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
         words[i].classList.add('read')
       words[n]?.classList.add('now')
       const current = words[n] || words.at(-1)
+      const width = script.parentElement.clientWidth
+      const center = current ? current.offsetLeft + current.offsetWidth / 2 : 0
+      const anchor = Math.min(
+        width * 0.5,
+        Math.max(width * 0.38, (current?.offsetWidth || 0) / 2 + 12),
+      )
       script.style.transform =
-        'translateY(-' + (current?.offsetTop || 0) + 'px)'
+        'translate3d(' + Math.round(anchor - center) + 'px,0,0)'
       painted = n
     }
     const timer =
@@ -188,13 +235,16 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
   }
 
   function reset() {
+    reel.clearVoice()
     cursor = elapsed = 0
     painted = words.length
     paint(true)
   }
 
   function settings() {
-    $('.csp-wpm').textContent = speed.value + ' Wörter/min'
+    $('.csp-wpm').textContent = following()
+      ? 'Folgt der Stimme'
+      : speed.value + ' Wörter/min'
     $('.csp-size').textContent = size.value + ' px'
     root.style.setProperty('--csp-font', size.value + 'px')
     paint(true)
@@ -204,7 +254,8 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
     if (stage !== 'running' || disposed) return
     const dt = Math.max(0, now - last)
     elapsed += dt
-    cursor = Math.min(words.length, cursor + (dt * +speed.value) / 60000)
+    if (!following())
+      cursor = Math.min(words.length, cursor + (dt * +speed.value) / 60000)
     last = now
     paint()
     if (!recorder && cursor >= words.length) return stop()
@@ -269,7 +320,16 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
           : ready
             ? 'Aufnehmen'
             : 'Probe starten'
-    start.disabled = busy || !words.length || !loaded
+    const waiting = voiceMode && ready && voiceStatus !== 'ready'
+    follow.disabled =
+      !ready || counting || stage === 'saving' || voiceStatus === 'failed'
+    follow.textContent = waiting ? 'Lädt …' : following() ? 'Stimme' : 'Tempo'
+    follow.setAttribute('aria-pressed', String(following()))
+    speed.disabled = following()
+    $('.csp-wpm').textContent = following()
+      ? 'Folgt der Stimme'
+      : speed.value + ' Wörter/min'
+    start.disabled = busy || !words.length || !loaded || (waiting && !active())
     start.setAttribute('aria-label', label)
     $('.csp-hint').textContent = !words.length ? 'Skript hinzufügen' : label
     $('.csp-aux').replaceChildren(
@@ -292,11 +352,20 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
         : reel.failed
           ? 'Einige Bilder fehlen. Bitte bei Bedarf neu laden.'
           : ''
-    showMessage(idle ? info || hint : '')
+    showMessage(
+      idle
+        ? info ||
+            hint ||
+            (waiting
+              ? 'Sprachmodell lädt · 44 MB. Für festes Tempo oben auf „Lädt …“ tippen.'
+              : '')
+        : '',
+    )
     paint(true)
   }
 
   function releaseCamera() {
+    engine.stop()
     reel.release()
     request++
     stream?.getTracks().forEach((t) => {
@@ -337,6 +406,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
         return
       }
       stream = captured
+      if (voiceMode) engine.load()
       for (const t of stream.getTracks())
         t.onended = () => {
           if (disposed || stream !== captured) return
@@ -435,6 +505,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
   }
 
   function startCountdown() {
+    if (following()) listen()
     reset()
     stage = 'countdown'
     let n = 3
@@ -469,6 +540,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
   }
 
   function stop() {
+    engine.stop()
     stopClock()
     if (recorder) {
       stage = 'saving'
@@ -520,6 +592,7 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
     if (!active()) return
     const index = words.indexOf(e.target)
     if (index >= 0) {
+      reel.clearVoice()
       cursor = index
       paint(true)
       reel.refresh()
@@ -629,10 +702,12 @@ export function mountPrompter(el, { text = '', match, onClose, onSave } = {}) {
   window.addEventListener('pagehide', background)
   const observer = new ResizeObserver(relayout)
   observer.observe(script)
+  observer.observe(script.parentElement)
 
   function cleanup() {
     if (disposed) return
     disposed = true
+    engine.destroy()
     reel.destroy()
     observer.disconnect()
     window.removeEventListener('resize', relayout)

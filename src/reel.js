@@ -161,8 +161,9 @@ export function createReel(canvas, video, match, getState) {
     box(439, 121, 202, 140, 20)
     label(match.score, 540, 196, 91)
   }
+  let mention = null
   function draw() {
-    const { cursor, stage } = getState()
+    const { cursor, stage, following } = getState()
     const preview = stage === 'idle' || stage === 'request'
     ctx.fillStyle = '#0d1014'
     ctx.fillRect(0, 0, 1080, 1920)
@@ -173,12 +174,25 @@ export function createReel(canvas, video, match, getState) {
       ctx.fillStyle = '#0d10148c'
       ctx.fillRect(0, 0, 1080, 1920)
     }
-    const cue = cues.findLast((x) => x.i <= cursor)
-    const key = cue?.key
+    const speech = following && !preview
+    const position = speech ? cursor - 1 : cursor
+    const cue = cues.findLast((x) => x.i <= position)
+    const elapsed = mention ? performance.now() - mention.start : Infinity
+    const showFace =
+      speech &&
+      mention &&
+      elapsed < 3450 &&
+      cue?.key !== 'out' &&
+      (elapsed < 850 || !cue || cue.i < mention.cursor || faces[cue.key])
+    const key = showFace
+      ? mention.key
+      : speech && faces[cue?.key]
+        ? null
+        : cue?.key
     canvas.dataset.cue = key || 'clear'
     if (key === 'out') return
     score()
-    if (!cue || cursor - cue.i > 12) return
+    if (!showFace && (!cue || position - cue.i > 12)) return
     const a = img(key)
     if (key === 'stats') {
       box(145, 1330, 790, 158, 12)
@@ -190,7 +204,10 @@ export function createReel(canvas, video, match, getState) {
       ctx.fillStyle = '#e3e5e9'
       ctx.fillRect(556, 1445, 345, 14)
     } else if (a && faces[key]) {
-      const t = preview || reduced ? 1 : Math.min(1, (cursor - cue.i) / 0.85)
+      const t =
+        preview || reduced
+          ? 1
+          : Math.min(1, showFace ? elapsed / 155 : (cursor - cue.i) / 0.85)
       const rise = 1 - (1 - t) ** 3
       const size = 650
       ctx.drawImage(a, (1080 - size) / 2, 1920 - size * rise, size, size)
@@ -220,6 +237,16 @@ export function createReel(canvas, video, match, getState) {
     ready,
     get failed() {
       return failed
+    },
+    mention(key, cursor) {
+      if (mention?.key === key && performance.now() - mention.start < 2800)
+        return
+      mention = { key, cursor, start: performance.now() }
+      dirty = true
+    },
+    clearVoice() {
+      mention = null
+      dirty = true
     },
     setText(text) {
       cues = cuesFor(id, text)
