@@ -522,3 +522,10 @@
 .csp-remote .csp-aux button[aria-label='Kamera aktivieren'] {
   visibility: hidden;
 }
+.csp .csp-by-text {
+  width: min(100%, 560px);
+  color: var(--lime);
+  background: #20272a;
+  flex-shrink: 0;
+  border-radius: 14px;
+}

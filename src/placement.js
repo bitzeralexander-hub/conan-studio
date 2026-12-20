@@ -1,3 +1,4 @@
+import { planEdit } from './edit-commands.js'
 import { players } from './players.js'
 import { createReel, imageKeys, readPositions } from './reel'
 import './placement.css'
@@ -37,6 +38,7 @@ export function placement({
   text,
   raw,
   timeline,
+  commandMode = false,
   duration,
   onClose,
   onApply,
@@ -44,12 +46,18 @@ export function placement({
   const dialog = document.createElement('dialog')
   dialog.className = 'placement'
   dialog.innerHTML = `<section class="pl-shell">
- <header><button aria-label="Abbrechen">×</button><strong>Bilder platzieren</strong><button class="pl-save">${raw ? 'Übernehmen' : 'Sichern'}</button></header>
+ <header><button aria-label="Abbrechen">×</button><strong>${commandMode ? 'Schnitt per Text' : 'Bilder platzieren'}</strong><button class="pl-save">${raw ? 'Übernehmen' : 'Sichern'}</button></header>
  <main><div class="pl-frame"><canvas width="1080" height="1920"></canvas><div class="pl-target" tabindex="0" role="button" aria-label="Bild verschieben"><span>✥</span></div></div></main>
  <div class="pl-tools"><div class="pl-caption"><strong></strong><button>Zurücksetzen</button></div>
  <div class="pl-strip"><button aria-label="Vorheriges Bild">‹</button><div class="pl-list"></div><button aria-label="Nächstes Bild">›</button></div>
  <div class="pl-time" hidden><div class="pl-track"><div class="pl-clip" tabindex="0" role="slider" aria-label="Einblendung verschieben"></div></div></div>
- <div role="status">Bilder werden geladen …</div></div></section>`
+ <form class="pl-prompt" hidden>
+ <div class="pl-presets"><button type="button">Alle weicher</button><button type="button">Mehr Zoom</button><button type="button">Etwas höher</button><button type="button">0,2 s später</button></div>
+ <div class="pl-entry"><input type="text" autocomplete="off" maxlength="220" aria-label="Änderungswunsch" placeholder="z. B. Alle Bilder 0,3 s ausblenden"><button type="submit">Testen</button></div>
+ <div class="pl-feedback" role="status"></div>
+ <div class="pl-controls"><button type="button" class="pl-play">Vorschau</button><button type="button" class="pl-undo" disabled>Rückgängig</button></div>
+ </form>
+ <div class="pl-status" role="status">Bilder werden geladen …</div></div></section>`
   document.body.append(dialog)
   dialog.showModal()
   const $ = (s) => dialog.querySelector(s),
@@ -57,7 +65,7 @@ export function placement({
     frame = $('.pl-frame'),
     target = $('.pl-target'),
     list = $('.pl-list'),
-    status = $('[role=status]'),
+    status = $('.pl-status'),
     save = $('.pl-save'),
     reset = $('.pl-caption button'),
     clip = $('.pl-clip'),
@@ -85,10 +93,112 @@ export function placement({
     busy = false,
     conversion,
     order = Math.max(0, ...events.map((e) => e.order || 0))
+  const prompt = $('.pl-prompt'),
+    field = prompt.querySelector('input'),
+    feedback = $('.pl-feedback'),
+    undo = $('.pl-undo'),
+    play = $('.pl-play')
+  const history = []
+  let playing = false,
+    raf = 0
+  prompt.hidden = !commandMode
+  dialog.classList.toggle('by-text', commandMode)
+  function stopPreview() {
+    playing = false
+    cancelAnimationFrame(raf)
+    video.pause()
+    play.textContent = 'Vorschau'
+    target.hidden = commandMode || !!selected?.hidden
+  }
+  async function preview() {
+    if (!selected || busy || closed) return
+    if (playing) {
+      stopPreview()
+      draw()
+      return
+    }
+    const end = Math.min(duration, selected.start + selected.length + 0.55)
+    video.currentTime = Math.max(0, selected.start - 0.18)
+    playing = true
+    target.hidden = true
+    play.textContent = 'Pause'
+    function step() {
+      if (!playing || closed || busy) return
+      reel.renderAt(events, video.currentTime)
+      if (video.ended || video.currentTime >= end) {
+        stopPreview()
+        seek()
+        return
+      }
+      raf = requestAnimationFrame(step)
+    }
+    try {
+      await video.play()
+      step()
+    } catch {
+      stopPreview()
+      draw()
+    }
+  }
+  play.onclick = preview
+  for (const chip of prompt.querySelectorAll('.pl-presets button'))
+    chip.onclick = () => {
+      field.value = chip.textContent
+      field.focus()
+    }
+  function refreshList() {
+    pictures.forEach((e, i) => {
+      list.children[i].dataset.time = e.hidden ? 'Aus' : seconds(e.start)
+    })
+  }
+  prompt.onsubmit = (e) => {
+    e.preventDefault()
+    if (!selected || busy) return
+    try {
+      const plan = planEdit(
+        field.value,
+        pictures,
+        selected,
+        titles,
+        duration,
+        reel.isFace,
+      )
+      stopPreview()
+      history.push({
+        targets: plan.targets,
+        old: structuredClone(plan.targets),
+        focus: selected,
+      })
+      undo.disabled = false
+      plan.targets.forEach((item, i) => Object.assign(item, plan.next[i]))
+      choose(plan.targets.includes(selected) ? selected : plan.targets[0])
+      refreshList()
+      feedback.textContent = plan.summary
+      field.value = ''
+      field.blur()
+      preview()
+    } catch (error) {
+      feedback.textContent = error.message
+    }
+  }
+  undo.onclick = () => {
+    stopPreview()
+    const previous = history.pop()
+    if (!previous) return
+    previous.targets.forEach((item, i) => {
+      for (const key of Object.keys(item)) delete item[key]
+      Object.assign(item, previous.old[i])
+    })
+    undo.disabled = !history.length
+    choose(previous.focus)
+    refreshList()
+    feedback.textContent = 'Änderung zurückgenommen'
+  }
   save.disabled = true
   function close() {
     if (closed) return
     closed = true
+    stopPreview()
     conversion?.cancel().catch(() => {})
     video.removeAttribute('src')
     video.load()
@@ -104,8 +214,10 @@ export function placement({
   }
   $('header button').onclick = close
   function draw() {
-    if (!selected || closed || busy) return
+    if (!selected || closed || busy || playing) return
+    target.hidden = commandMode || !!selected.hidden
     box = reel.compose(selected.key, selected.offset)
+    if (selected.hidden) reel.compose('clear')
     if (!box) return
     Object.assign(target.style, {
       left: box.x / 10.8 + '%',
@@ -122,7 +234,7 @@ export function placement({
         : 'Spieler mit Finger oder Maus verschieben.'
     if (raw) {
       const button = list.children[pictures.indexOf(selected)]
-      button.dataset.time = seconds(selected.start)
+      button.dataset.time = selected.hidden ? 'Aus' : seconds(selected.start)
       button.title = titles[selected.key] + ' · ' + button.dataset.time
       button.setAttribute('aria-label', button.title)
       clip.style.left = (100 * selected.start) / duration + '%'
@@ -146,6 +258,7 @@ export function placement({
   next.onclick = () => choose(pictures[pictures.indexOf(selected) + 1])
   function choose(e) {
     if (!e) return
+    stopPreview()
     back.disabled = e === pictures[0]
     next.disabled = e === pictures.at(-1)
     selected = e
@@ -175,14 +288,19 @@ export function placement({
       b.onclick = () => choose(e)
       list.append(b)
     }
-    $('.pl-time').hidden = !raw
+    $('.pl-time').hidden = !raw || commandMode
+    status.hidden = commandMode
+    if (commandMode)
+      feedback.textContent = 'Beschreibe eine Änderung am gewählten Bild.'
     save.disabled = false
     choose(pictures[0])
   })
   function move(x, y) {
     if (!box) return
-    const dx = clamp(Math.round(x), -215, 215)
+    const limit = (1080 - box.w) / 2
+    const dx = clamp(Math.round(x), -limit, limit)
     selected.offset = {
+      ...selected.offset,
       x: box.w === 1080 ? 0 : Math.abs(dx) < 9 ? 0 : dx,
       y: clamp(Math.round(y), 350 + box.h - 1920, 0),
     }
@@ -244,7 +362,18 @@ export function placement({
   draggable(clip, true)
   reset.onclick = () => {
     if (!selected) return
+    stopPreview()
+    if (commandMode) {
+      history.push({
+        targets: [selected],
+        old: [structuredClone(selected)],
+        focus: selected,
+      })
+      undo.disabled = false
+    }
     selected.offset = {}
+    for (const k of ['zoom', 'fadeIn', 'fadeOut', 'hidden']) delete selected[k]
+    if (commandMode) feedback.textContent = 'Auswahl zurückgesetzt'
     if (raw) {
       const original = timeline[events.indexOf(selected)]
       selected.start = original.start
@@ -267,7 +396,14 @@ export function placement({
       }
       return
     }
+    if (commandMode && field.value.trim()) {
+      prompt.requestSubmit()
+      return
+    }
+    stopPreview()
     busy = true
+    prompt.hidden = true
+    status.hidden = false
     save.disabled = true
     $('.pl-tools').inert = true
     target.hidden = true
@@ -298,19 +434,7 @@ export function placement({
           processedWidth: 1080,
           processedHeight: 1920,
           process(sample) {
-            const t = sample.timestamp
-            let event
-            for (const e of events)
-              if (
-                t >= e.start &&
-                t < e.start + e.length &&
-                (!event || (e.order || 0) >= (event.order || 0))
-              )
-                event = e
-            const rise =
-              event?.animation.findLast((a) => a[0] <= t - event.start)?.[1] ??
-              1
-            reel.compose(event?.key, event?.offset, rise, sample)
+            reel.renderAt(events, sample.timestamp, sample)
             return canvas
           },
         },
@@ -336,6 +460,7 @@ export function placement({
       busy = false
       save.disabled = false
       $('.pl-tools').inert = false
+      prompt.hidden = !commandMode
       target.hidden = false
       draw()
       status.textContent =

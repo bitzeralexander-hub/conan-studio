@@ -30,6 +30,7 @@ export const archive = [
       'Bayern kommt zweimal auf ein Tor heran. Nach dem Treffer von Michael Olise braucht Slavia gerade einmal zwei Minuten für die Antwort.',
     excerpt: '1:55 bis 2:12',
     clip: 'QMyRqkurgzQ',
+    instagram: 'DgtSBEmIv8g',
     lines: [
       [0, 'Bayern kollabiert gerade und das hat einen klaren Grund.'],
       [3, 'Und nein, es sind nicht die Verletzten.'],
@@ -101,6 +102,7 @@ Wie willst du so ein Spiel drehen? Mein Name ist Conan. Was meint ihr?`,
       'Dortmund kommt in der 86. Minute auf 3:2 heran. Frankfurt trifft in der Nachspielzeit noch zweimal.',
     excerpt: '2:24 bis 2:38',
     clip: 'SknxAcL-9N0',
+    instagram: 'DgdwCOQoTZ9',
     lines: [
       [0, 'Dortmunds Pokal-Aus ist eine verdiente Ohrfeige.'],
       [3, 'Obwohl sie die bessere Mannschaft waren.'],
@@ -173,6 +175,7 @@ Mein Name ist Conan. Wo hat der BVB das Spiel verloren?`,
       'Nmecha trifft früh. Schick und Fernández drehen das Spiel innerhalb von elf Minuten. Nach dem Spieltag trennen die ersten fünf Teams nur zwei Punkte.',
     excerpt: '2:53 bis 3:02',
     clip: 'JEjCOqbVh84',
+    instagram: 'DgV7tGhuYZa',
     lines: [
       [0, 'Dortmund versprüht schon wieder Meisterpanik.'],
       [

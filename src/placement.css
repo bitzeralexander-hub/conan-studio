@@ -235,3 +235,78 @@ dialog.placement {
     font-size: 13px;
   }
 }
+.pl-entry,
+.pl-presets,
+.pl-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pl-prompt {
+  margin-top: 8px;
+}
+.pl-presets {
+  overflow: auto;
+  scrollbar-width: none;
+  margin-bottom: 8px;
+}
+.pl-prompt button {
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: #252d35;
+  white-space: nowrap;
+}
+.pl-presets button {
+  padding: 0 11px;
+  font-size: 12px;
+  min-height: 34px;
+  border-radius: 18px;
+}
+.pl-entry {
+  border: 1px solid #485058;
+  border-radius: 15px;
+  background: #090e13;
+  padding: 4px;
+}
+.pl-entry:focus-within {
+  border-color: var(--green);
+}
+.pl-entry input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  outline: 0;
+  border: 0;
+  padding: 7px;
+  font-size: 16px;
+}
+.pl-entry button {
+  background: var(--green);
+  color: #101419;
+}
+.pl-controls button {
+  flex: 1;
+}
+.pl-controls button:disabled {
+  opacity: 0.42;
+}
+.placement .pl-feedback {
+  padding: 7px 0;
+  min-height: 33px;
+  line-height: 1.35;
+}
+.by-text .pl-caption button {
+  font-size: 12px;
+}
+.by-text .pl-tools {
+  max-height: 54dvh;
+  overflow-y: auto;
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .by-text .pl-tools {
+    max-height: 70dvh;
+  }
+}

@@ -703,3 +703,9 @@ textarea {
 .phone-pair details button {
   width: 100%;
 }
+.reference-links {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}

@@ -108,6 +108,7 @@ Mein Name ist Conan. Was meint ihr?`,
   {
     id: 'bvb',
     clip: '9sgqIC-cEO0',
+    instagram: 'DhJS2fdBZzo',
     teams: ['rbl', 'bvb'],
     label: 'Leipzig · BVB',
     bg: 'leipzig.jpg',

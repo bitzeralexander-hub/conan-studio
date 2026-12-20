@@ -157,6 +157,26 @@ test('Aufnahme mit Testkamera', async () => {
     await expect
       .poll(() => p.locator('.csp-review video').evaluate((v) => v.videoHeight))
       .toBe(1920)
+    const firstEdit = await p.locator('.csp-review video').getAttribute('src')
+    await p.getByRole('button', { name: 'Per Text bearbeiten' }).click()
+    await expect(p.locator('.pl-caption strong')).toContainText('Upamecano')
+    const field = p.getByLabel('Änderungswunsch')
+    await field.fill('Alle Bilder 0,1 s einblenden und 0,5 s ausblenden')
+    await field.press('Enter')
+    await expect(p.locator('.pl-feedback')).toContainText('Aus 0,5 s')
+    await p.locator('.pl-undo').click()
+    await expect(p.locator('.pl-feedback')).toContainText('zurückgenommen')
+    await field.fill('Upamecano 15 % größer und höher')
+    await field.press('Enter')
+    await expect(p.locator('.pl-feedback')).toContainText('Größer')
+    await p.waitForTimeout(700)
+    await p.screenshot({ path: test.info().outputPath('prompt.png') })
+    await p.locator('.pl-save').click()
+    await expect(p.locator('.placement')).toHaveCount(0, { timeout: 15000 })
+    await expect(p.locator('.csp-review video')).not.toHaveAttribute(
+      'src',
+      firstEdit,
+    )
     const file = p.waitForEvent('download')
     await p.locator('.csp-actions a').click()
     await (await file).saveAs(test.info().outputPath('edit.mp4'))
@@ -267,8 +287,12 @@ test('Spielmenü, Originalausschnitte und neue Spielbilder', async () => {
       await p.locator('[data-a=' + id + ']').click()
       await expect(p.locator('.games-options')).toBeHidden()
       await expect(p.locator('.result')).toContainText(score)
+      await expect(p.locator('.reel-link[href*=instagram]')).toHaveAttribute(
+        'href',
+        /conan[.]furlong[/]reel[/][A-Za-z0-9_-]{11}[/]$/,
+      )
       await expect(p.locator('.cap')).toContainText(comp)
-      await expect(p.locator('.reel-link')).toHaveAttribute(
+      await expect(p.locator('.reel-link[href*=youtube]')).toHaveAttribute(
         'href',
         'https://www.youtube.com/shorts/' + short,
       )

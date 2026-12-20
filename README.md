@@ -63,3 +63,11 @@ Im Dashboard unter „Bilder platzieren“ ein Motiv auswählen und im Hochforma
 Für neue Aufnahmen bietet „Dein Take“ in kompatiblen Browsern zusätzlich „Bilder bearbeiten“. Das Studio nimmt dafür parallel das Kamerabild mit Ton ohne Einblendungen im Arbeitsspeicher auf. Diese Spur und die Zeiten der Einblendungen bleiben nur bis zum Schließen oder Wiederholen des Takes erhalten. Die Bearbeitung setzt eine zweite funktionierende Aufnahme und WebCodecs voraus. Empfohlen wird Chrome am Mac.
 
 Ein Bild auswählen, im Video verschieben oder den grünen Balken zeitlich versetzen. Die Länge bleibt gleich. Bei Überlappungen ist das zuletzt verschobene Bild sichtbar. „Übernehmen“ rendert die geänderte MP4 lokal aus der Kameraspur. Danach den Take herunterladen. Bei einem fehlgeschlagenen Export bleibt die vorige Version erhalten. Bereits heruntergeladene Videos lassen sich nicht in Einzelbilder und Kameraspur aufteilen.
+
+## Schnitt per Text
+
+Nach einer neuen Aufnahme oder nach der Bildbearbeitung unter „Dein Take“ die Funktion „Per Text bearbeiten“ öffnen. Bild wählen, einen Änderungswunsch eingeben und „Testen“ drücken. Die stumme Vorschau zeigt die Änderung. „Rückgängig“ stellt den vorigen Stand im Dialog wieder her. „Übernehmen“ rendert die MP4 erneut aus der ursprünglichen Kameraaufnahme mit Ton. Danach herunterladen.
+
+Das Studio interpretiert lokal kurze deutsche Befehle zu einzelnen Bildern oder allen Einblendungen. Beispiele sind „Upamecano 15 % größer und höher“, „Kane 0,2 s später“, „Alle Bilder 0,1 s einblenden und 0,5 s ausblenden“, „Mehr Zoom“, „Ken Burns aus“ und „Kane entfernen“. Pro Eingabe ein Motiv oder die gesamte Bildfolge. Bei mehreren Vorkommen eines Namens gilt ein namentlicher Befehl für alle Vorkommen. Für nur eine Einblendung die Miniatur auswählen und den Namen weglassen. Freie KI-Videogenerierung und Änderungen am gesprochenen Ton sind nicht enthalten. Die Eingaben bleiben im Browser.
+
+Die Standardblenden dauern 0,15 und 0,25 Sekunden. Der Zoom nähert sich langsam 5,5 Prozent. Bei reduzierter Bewegung im Betriebssystem bleiben Zoom und vertikale Bewegung aus. Die Referenzen sind auf den Spielseiten verlinkt. Das Layout orientiert sich an Conans Instagram-Reels, die Blenden sind bewusst weicher gewählt.

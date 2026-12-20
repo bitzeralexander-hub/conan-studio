@@ -1,3 +1,4 @@
+import { motion, layers } from './motion.js'
 import { players, playerCues } from './players.js'
 // The same 9:16 canvas is used for preview and recording. All reader UI stays in the DOM.
 const faces = {
@@ -188,14 +189,15 @@ export function createReel(canvas, video, match, getState) {
     teams.forEach((k, i) => {
       const a = img(k)
       if (!a) return
-      const size = k === 'rbl' ? 328 : 238
+      const size = k === 'rbl' ? 344 : k === 'b04' ? 280 : 260
       const scale = size / Math.max(a.width, a.height),
         w = a.width * scale,
         h = a.height * scale
-      ctx.drawImage(a, (i ? 844 : 236) - w / 2, 191 - h / 2, w, h)
+      ctx.drawImage(a, (i ? 844 : 236) - w / 2, 180 - h / 2, w, h)
     })
-    box(439, 121, 202, 140, 20)
-    label(match.score, 540, 196, 91)
+    const scoreWidth = id === 'prag' ? 202 : 174
+    box(540 - scoreWidth / 2, 112, scoreWidth, 136, 20)
+    label(match.score, 540, 184, 80)
   }
   let mention = null
   function draw() {
@@ -219,25 +221,20 @@ export function createReel(canvas, video, match, getState) {
     canvas.dataset.cue = key || 'clear'
     const visible = key === 'out' || showFace || (cue && position - cue.i <= 12)
     const shown = visible && key ? key : 'clear'
-    const t =
-      !faces[shown] || preview || reduced
-        ? 1
-        : Math.min(
-            1,
-            Math.max(0, showFace ? elapsed / 155 : (cursor - cue.i) / 0.85),
-          )
-    const rise = 1 - (1 - t) ** 3
     if (stage === 'running') {
       const prev = timeline.at(-1)
       if (!prev || prev.key !== shown)
-        timeline.push({ key: shown, start: prev ? time : 0, animation: [] })
-      const anim = timeline.at(-1).animation
-      if (anim.at(-1)?.[1] !== rise)
-        anim.push([time - timeline.at(-1).start, rise])
+        timeline.push({
+          key: shown,
+          start: prev ? time : 0,
+          offset: { ...positions[shown] },
+        })
     }
-    compose(shown, positions[shown], rise)
+    if (timeline.length && (stage === 'running' || stage === 'paused'))
+      renderAt(timeline, time)
+    else compose(shown, positions[shown])
   }
-  function compose(key, offset = {}, rise = 1, sample) {
+  function base(sample) {
     ctx.fillStyle = '#0d1014'
     ctx.fillRect(0, 0, 1080, 1920)
     if (sample) sample.drawWithFit(ctx, { fit: 'cover' })
@@ -252,27 +249,83 @@ export function createReel(canvas, video, match, getState) {
       ctx.fillStyle = '#0d10148c'
       ctx.fillRect(0, 0, 1080, 1920)
     }
+  }
+  function renderAt(events, time, sample) {
+    base(sample)
+    const { current, previous, lastEnd } = layers(events, time)
+    const fade = previous ? motion(previous, time, lastEnd, reduced) : null
+    if (current?.key !== 'out' || fade) {
+      ctx.save()
+      if (current?.key === 'out') ctx.globalAlpha = fade.opacity
+      score()
+      ctx.restore()
+    }
+    if (previous && !previous.hidden && previous.key !== current?.key)
+      overlay(previous.key, previous.offset, fade)
+    if (current && !current.hidden)
+      overlay(
+        current.key,
+        current.offset,
+        motion(current, time, Infinity, reduced),
+      )
+  }
+  function compose(key, offset) {
+    base()
     if (key === 'out') return
     score()
+    return overlay(key, offset)
+  }
+  function overlay(key, offset = {}, effect = {}) {
     const a = img(key)
-    const { x = 0, y = 0 } = offset
-    if (key === 'stats') {
-      box(145, 1330, 790, 158, 12)
-      label('8', 212, 1394, 72)
-      label('Schüsse aufs Tor', 540, 1394, 47)
-      label('0', 868, 1394, 72)
-      ctx.fillStyle = '#22bc45'
-      ctx.fillRect(176, 1445, 345, 14)
-      ctx.fillStyle = '#e3e5e9'
-      ctx.fillRect(556, 1445, 345, 14)
-    } else if (a && faces[key]) {
-      const top = 1920 - (650 - y) * rise
-      ctx.drawImage(a, 215 + x, top, 650, 650)
-      return { x: 215 + x, y: top, w: 650, h: 650 }
-    } else if (a) {
-      const h = (1080 * a.height) / a.width
-      ctx.drawImage(a, 0, 1920 - h + y, 1080, h)
-      return { x: 0, y: 1920 - h + y, w: 1080, h }
+    const { x = 0, y = 0, size = 1 } = offset
+    const { opacity = 1, scale = 1, pan = 0, lift = 0 } = effect
+    ctx.save()
+    ctx.globalAlpha = opacity
+    try {
+      if (key === 'stats') {
+        box(145, 1330, 790, 158, 12)
+        label('8', 212, 1394, 72)
+        label('Schüsse aufs Tor', 540, 1394, 47)
+        label('0', 868, 1394, 72)
+        ctx.fillStyle = '#22bc45'
+        ctx.fillRect(176, 1445, 345, 14)
+        ctx.fillStyle = '#e3e5e9'
+        ctx.fillRect(556, 1445, 345, 14)
+      } else if (a && faces[key]) {
+        const width = 650 * size
+        const left = Math.max(0, Math.min(1080 - width, 540 + x - width / 2))
+        const top = Math.max(350, 1920 - width + y)
+        const w = Math.min(1080, width * scale, top + width - 330)
+        ctx.drawImage(
+          a,
+          Math.max(0, Math.min(1080 - w, left - (w - width) / 2)),
+          top + width - w + lift,
+          w,
+          w,
+        )
+        return { x: left, y: top, w: width, h: width }
+      } else if (a) {
+        // Pan inside the original photo rectangle, never across the speaking face.
+        const h = 768
+        const top = Math.max(350, 1920 - h + y)
+        const crop = scale * size
+        const sw = Math.min(a.width, (a.height * 1080) / h) / crop,
+          sh = (sw * h) / 1080
+        ctx.drawImage(
+          a,
+          (a.width - sw) * (0.5 + 0.12 * pan),
+          (a.height - sh) * 0.42,
+          sw,
+          sh,
+          0,
+          top,
+          1080,
+          h,
+        )
+        return { x: 0, y: top, w: 1080, h }
+      }
+    } finally {
+      ctx.restore()
     }
   }
   function loop(now) {
@@ -294,6 +347,8 @@ export function createReel(canvas, video, match, getState) {
   if (getState) frame = requestAnimationFrame(loop)
   return {
     compose,
+    renderAt,
+    isFace: (key) => !!faces[key],
     img,
     timeline,
     ready,
@@ -318,7 +373,7 @@ export function createReel(canvas, video, match, getState) {
       dirty = true
     },
     capture(stream) {
-      draw()
+      compose('clear')
       const output = canvas.captureStream(30)
       track = output.getVideoTracks()[0]
       if (!track) throw Error('Keine Videospur')

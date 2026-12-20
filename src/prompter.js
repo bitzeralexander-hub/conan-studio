@@ -5,6 +5,7 @@ import {
   Video,
   VideoOff,
   PencilLine,
+  MessageSquareText,
   Images,
   SlidersHorizontal,
   Pause,
@@ -480,7 +481,7 @@ export function mountPrompter(
   }
   function beginRaw() {
     raw = events = null
-    reposition.hidden = true
+    byText.hidden = reposition.hidden = true
     reel.timeline.length = 0
     if (!compositing || !window.VideoEncoder || !window.VideoDecoder) return
     try {
@@ -497,7 +498,7 @@ export function mountPrompter(
         rawRecorder = null
         raw = new Blob(parts, { type: parts[0].type || source.mimeType })
         events = structuredClone(reel.timeline)
-        reposition.hidden = !events.some((e) => reel.img(e.key))
+        byText.hidden = reposition.hidden = !events.some((e) => reel.img(e.key))
       }
       source.start()
       rawRecorder = source
@@ -705,29 +706,39 @@ export function mountPrompter(
   )
   $('.csp-editbar').prepend(cancel)
   $('.csp-editbar').append(save)
+  function editTake(commandMode) {
+    player.pause()
+    closePlacement = placement({
+      match,
+      text,
+      raw,
+      timeline: events,
+      commandMode,
+      duration: Math.max(0.05, elapsed / 1000),
+      onClose: () => {
+        closePlacement = null
+      },
+      onApply: (blob, next) => {
+        events = next
+        present([blob], blob.type)
+      },
+    })
+  }
   const reposition = button(
     Images,
     'Bilder bearbeiten',
-    () => {
-      player.pause()
-      closePlacement = placement({
-        match,
-        text,
-        raw,
-        timeline: events,
-        duration: Math.max(0.05, elapsed / 1000),
-        onClose: () => {
-          closePlacement = null
-        },
-        onApply: (blob, next) => {
-          events = next
-          present([blob], blob.type)
-        },
-      })
-    },
+    () => editTake(false),
     true,
   )
-  reposition.hidden = true
+  const byText = button(
+    MessageSquareText,
+    'Per Text bearbeiten',
+    () => editTake(true),
+    true,
+  )
+  byText.className = 'csp-by-text'
+  byText.hidden = reposition.hidden = true
+  $('.csp-file').before(byText)
   $('.csp-reviewbar').append(reposition, button(X, 'Schließen', quit))
   const download = document.createElement('a')
   download.append(

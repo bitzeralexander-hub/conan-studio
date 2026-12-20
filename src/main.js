@@ -160,7 +160,7 @@ function studio() {
   return `<div class="overview"><div>${hero()}<section class="story">
  <div class="label">${icon(ScrollText, 17)} ${m.excerpt ? 'SKRIPTENTWURF' : 'DEIN REEL'} <span>ca. ${duration()} Sek.</span></div>
  <h1>${m.headline}</h1><p>${m.summary}</p>
- ${m.clip ? `<a class="reel-link" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/shorts/${m.clip}">${icon(Video, 17)} Conans Short ansehen ${icon(ArrowUpRight, 16)}</a>` : ''}
+ ${m.clip ? `<div class="reference-links"><a class="reel-link" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/shorts/${m.clip}">${icon(Video, 17)} YouTube ${icon(ArrowUpRight, 16)}</a><a class="reel-link" target="_blank" rel="noopener noreferrer" href="https://www.instagram.com/conan.furlong/reel/${m.instagram}/">Instagram ${icon(ArrowUpRight, 16)}</a></div>` : ''}
  <div class="row">${btn('camera', icon(Video) + cameraLabel, 'primary')}${btn('script', icon(NotebookPen) + ' Skript', 'secondary')}</div></section>
  ${btn('placement', icon(Images, 24) + '<span>Bilder platzieren<small>Spieler und Szenen verschieben</small></span>' + icon(ChevronRight), 'audio')}
  ${btn(data.imports.length ? 'transcript' : 'ingest', icon(AudioLines, 24) + `<span>${data.imports.length ? 'Spieltranskript öffnen' : 'Kommentarton aufnehmen'}<small>${data.imports.length ? esc(data.imports[0].label) : 'Oder Spiel als Datei importieren'}</small></span>` + icon(ChevronRight), 'audio')}</div>
