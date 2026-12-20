@@ -43,8 +43,7 @@ const desktop = !(
   /iPhone|iPad|Android|iPod/.test(navigator.userAgent) ||
   (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 )
-const wifiMode =
-  desktop || new URLSearchParams(location.search).get('source') === 'iphone'
+const cameraLabel = desktop ? ' iPhone verbinden' : ' Mit Mac verbinden'
 const app = document.querySelector('#app'),
   overlay = document.querySelector('#overlay')
 const icon = (i, size = 20) =>
@@ -145,7 +144,7 @@ function nav() {
     ['games', 'Spiele', LayoutGrid],
     ['transcript', 'Transkript', AudioLines],
     ['script', 'Skript', NotebookPen],
-    ['camera', 'Prompter', Video],
+    ['camera', desktop ? 'Prompter' : 'Kamera', Video],
   ]
     .map(([a, t, i]) => btn(a, icon(i, 23) + t, a === view ? 'active' : ''))
     .join('')}</nav>`
@@ -162,7 +161,7 @@ function studio() {
  <div class="label">${icon(ScrollText, 17)} ${m.excerpt ? 'SKRIPTENTWURF' : 'DEIN REEL'} <span>ca. ${duration()} Sek.</span></div>
  <h1>${m.headline}</h1><p>${m.summary}</p>
  ${m.clip ? `<a class="reel-link" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/shorts/${m.clip}">${icon(Video, 17)} Conans Short ansehen ${icon(ArrowUpRight, 16)}</a>` : ''}
- <div class="row">${btn('camera', icon(Video) + (wifiMode ? ' iPhone verbinden' : ' Prompter starten'), 'primary')}${btn('script', icon(NotebookPen) + ' Skript', 'secondary')}</div></section>
+ <div class="row">${btn('camera', icon(Video) + cameraLabel, 'primary')}${btn('script', icon(NotebookPen) + ' Skript', 'secondary')}</div></section>
  ${btn('placement', icon(Images, 24) + '<span>Bilder platzieren<small>Spieler und Szenen verschieben</small></span>' + icon(ChevronRight), 'audio')}
  ${btn(data.imports.length ? 'transcript' : 'ingest', icon(AudioLines, 24) + `<span>${data.imports.length ? 'Spieltranskript öffnen' : 'Kommentarton aufnehmen'}<small>${data.imports.length ? esc(data.imports[0].label) : 'Oder Spiel als Datei importieren'}</small></span>` + icon(ChevronRight), 'audio')}</div>
  <section class="research"><div class="tabs">${[
@@ -240,7 +239,7 @@ function editor() {
   return `<section class="panel"><div class="heading"><h1>Dein Skript</h1>${btn('reset', icon(RotateCcw), 'round', 'Skript zurücksetzen')}${btn('copy', icon(Copy), 'round', 'Skript kopieren')}</div>
  <div class="label">${icon(Clock3, 16)} <strong id="duration">CA. ${duration()} SEK.</strong><span id="saved">Auf diesem Gerät</span></div>
  <textarea aria-label="Skript bearbeiten" id="draft" spellcheck="true" placeholder="Dein Einstieg …">${esc(data.script)}</textarea>
- <div class="row">${btn('camera', icon(Video) + (wifiMode ? ' iPhone verbinden' : ' Prompter starten'), 'primary')}${btn('export', icon(Download), 'round', 'Skript sichern')}</div>
+ <div class="row">${btn('camera', icon(Video) + cameraLabel, 'primary')}${btn('export', icon(Download), 'round', 'Skript sichern')}</div>
  <p class="hint">Über das Plus bei Szenen, Stimmen und im Transkript fügst du Text vor deiner Abschlussfrage ein.</p>
  ${btn('transcript', 'Zum Transkript ' + icon(ArrowRight, 17), 'textbtn')}</section>`
 }
@@ -266,7 +265,7 @@ function close() {
 }
 function open(mode) {
   document.querySelector('#toast').classList.remove('visible')
-  if (mode === 'camera' && !data.script.trim()) {
+  if (mode === 'camera' && desktop && !data.script.trim()) {
     view = 'script'
     render()
     notice('Schreib zuerst deinen Text.')
@@ -288,7 +287,7 @@ function open(mode) {
           render(false)
         },
       })
-    if (wifiMode) {
+    if (desktop) {
       let canceled = false,
         stopDesk,
         stopPrompter
@@ -313,7 +312,26 @@ function open(mode) {
             notice('WLAN-Modul konnte nicht geladen werden.')
           }
         })
-    } else cleanup = startPrompter()
+    } else {
+      overlay.innerHTML = `<section class="panel help phone-pair" role="dialog" aria-label="Mit Mac verbinden">
+        <div class="heading"><h1>Mit Mac verbinden</h1>${btn('close', icon(X), 'round', 'Schließen')}</div>
+        <p>Der Teleprompter läuft auf dem Mac. Dein iPhone liefert Bild und Ton.</p>
+        <ol><li>Am Mac das Spiel wählen und auf <b>iPhone verbinden</b> klicken.</li><li>Im selben WLAN mit der iPhone-Kamera den QR-Code am Mac scannen.</li><li>In Safari Rückkamera und Mikrofon erlauben. Die Aufnahme am Mac starten.</li></ol>
+        <details><summary>Ohne Mac aufnehmen</summary>${btn('solo', 'Nur auf diesem Gerät starten', 'secondary')}</details>
+      </section>`
+      overlay.querySelector('[data-a=close]').onclick = close
+      overlay.querySelector('[data-a=solo]').onclick = () => {
+        if (!data.script.trim()) {
+          close()
+          view = 'script'
+          render()
+          notice('Schreib zuerst deinen Text.')
+          return
+        }
+        overlay.replaceChildren()
+        cleanup = startPrompter()
+      }
+    }
   }
   if (mode === 'ingest')
     cleanup = mountIngest(overlay, {
@@ -338,9 +356,9 @@ function open(mode) {
     })
   if (mode === 'help') {
     overlay.innerHTML = `<section class="panel help"><div class="heading"><h1>Conan Studio</h1>${btn('close', icon(X), 'round', 'Schließen')}</div>
- <p>Wähle ein Spiel. Übernimm Szenen mit + ins Skript oder lade den Kommentarton unter Import. Für eine ganze Partie empfiehlt sich ein Computer. Übertrage das exportierte Transkript als Textdatei auf dein iPhone.</p>
+ <p>Wähle ein Spiel. Übernimm Szenen mit + ins Skript oder lade den Kommentarton unter Import. Für eine ganze Partie empfiehlt sich ein Computer. Für die WLAN-Aufnahme wählst du Spiel und Skript am Mac.</p>
  <p>Am Mac „iPhone verbinden“ wählen. Im selben WLAN den Code mit dem iPhone scannen und in Safari Rückkamera und Mikrofon erlauben. Safari offen lassen und die Aufnahme am Mac starten. Nach dem Stopp die Datei am Mac sichern.</p>
- <p>In Safari über Teilen und „Zum Home-Bildschirm“ installieren. Erlaube Kamera und Mikrofon im Prompter. Im Modus „Stimme“ erkennt das Studio Spielernamen und folgt deinem gesprochenen Text. Die Erkennung läuft lokal und reagiert leicht verzögert. Tippe auf „Stimme“, um auf festes Tempo zu wechseln. Tippe während der Aufnahme auf ein sichtbares Wort, um dort weiterzumachen. Nur das Hochformatbild und der Mikrofonton werden gespeichert.</p>
+ <p>In Safari über Teilen und „Zum Home-Bildschirm“ installieren. Für den Einzelmodus wähle „Mit Mac verbinden“ und dann „Ohne Mac aufnehmen“. Im Modus „Stimme“ erkennt das Studio Spielernamen und folgt deinem gesprochenen Text. Die Erkennung läuft lokal und reagiert leicht verzögert. Tippe auf „Stimme“, um auf festes Tempo zu wechseln. Tippe während der Aufnahme auf ein sichtbares Wort, um dort weiterzumachen. Nur das Hochformatbild und der Mikrofonton werden gespeichert.</p>
  <p>Skripte und importierte Texte bleiben im jeweiligen Browser. Sichere Aufnahmen und Exporte über „Dateien“. Es gibt keine automatische Synchronisierung.</p>
  <h2>Bildnachweise</h2><p>Archivbilder der Stadien, im Layout beschnitten und abgedunkelt.</p>
  ${ext('https://commons.wikimedia.org/wiki/File:Allianz_Arena_during_a_match_between_Bayern_Munich_and_1860_Munich.jpg', 'München · Tobias Kage')} ${ext('https://creativecommons.org/licenses/by-sa/3.0/', 'CC BY-SA 3.0')}
@@ -515,14 +533,21 @@ app.addEventListener('click', async (e) => {
 const direct = new URLSearchParams(location.search).get('take')
 const selected = matches.find((x) => x.id === direct)
 const cameraCode = location.hash.match(/^#camera=([a-zA-Z0-9_-]{43}\.[01])$/)
+const receiverPath = location.pathname + '?mode=camera'
 if (cameraCode) {
-  history.replaceState(null, '', location.pathname)
+  history.replaceState(null, '', receiverPath)
   import('./wifi.js')
     .then(({ phone }) => phone(app, cameraCode[1]))
     .catch(() => {
       app.textContent =
         'Verbindung nicht verfügbar. Bitte den QR-Code erneut scannen.'
     })
+} else if (
+  new URLSearchParams(location.search).get('mode') === 'camera' ||
+  location.hash.startsWith('#camera=')
+) {
+  app.innerHTML =
+    '<section class="panel phone-pair"><h1>Kamera neu verbinden</h1><p>Am Mac „Neuer Code“ wählen oder den Prompter neu öffnen. Den QR-Code mit der iPhone-Kamera scannen. Der Teleprompter bleibt auf dem Mac.</p></section>'
 } else {
   m =
     selected ||
@@ -534,3 +559,12 @@ if (cameraCode) {
   render()
   if (selected) open('camera')
 }
+
+// Safari can reuse the camera tab when only the pairing fragment changes.
+window.addEventListener('hashchange', () => {
+  if (
+    location.hash.startsWith('#camera=') &&
+    location.search === '?mode=camera'
+  )
+    location.reload()
+})

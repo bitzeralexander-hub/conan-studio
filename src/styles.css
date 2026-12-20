@@ -669,3 +669,37 @@ textarea {
 .correction .row {
   gap: 20px;
 }
+.phone-pair {
+  max-width: 500px;
+  margin: 6vh auto;
+  padding: 20px;
+}
+.phone-pair h1 {
+  font-size: 25px;
+}
+.phone-pair ol {
+  padding-left: 22px;
+  line-height: 1.55;
+}
+.phone-pair li {
+  padding-left: 6px;
+  margin: 16px 0;
+}
+.phone-pair li::marker {
+  font-weight: 750;
+  color: var(--green);
+}
+.phone-pair details {
+  border-top: 1px solid var(--line);
+  margin-top: 24px;
+  padding-top: 12px;
+}
+.phone-pair summary {
+  color: var(--dim);
+  font-size: 14px;
+  cursor: pointer;
+  padding: 12px 0;
+}
+.phone-pair details button {
+  width: 100%;
+}

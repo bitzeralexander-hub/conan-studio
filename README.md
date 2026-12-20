@@ -16,7 +16,7 @@ Die drei zusätzlichen Skriptentwürfe basieren auf den sichtbaren Instagram-Aus
 2. Aufnahme stoppen und lokal sichern. Die Aufnahme geht beim Schließen verloren. Danach transkribieren. Das mehrsprachige Whisper-Modell wird beim ersten Start von Hugging Face geladen. Die Verarbeitung erfolgt im Browser in 26-Sekunden-Abschnitten. Bei einer langen Partie ist ein Computer empfehlenswert. Das Modell trennt keine einzelnen Sprecher. Namen, Zeiten und abgeschnittene Wörter an Abschnittsgrenzen prüfen.
 3. Transkript übernehmen und per Download als TXT sichern. Für das iPhone per AirDrop übertragen, in Safari dasselbe Spiel auswählen und die TXT-Datei importieren. VTT und SRT funktionieren ebenfalls. Es gibt keine automatische Synchronisierung.
 4. Über Suchfeld und Stichwortfilter die Passagen wählen. Das Plus setzt sie vor die Schlussfrage. Mit der Skriptansicht kürzen oder umformulieren. Die Vorschau schätzt die Dauer mit 155 Wörtern pro Minute.
-5. In Safari den Prompter öffnen und Zugriff erlauben. Innerhalb des Countdowns ausrichten. Tempo und Größe anpassen. Die Markierung läuft zeitgesteuert. Nach dem Stopp den Take speichern oder teilen. Die Bedienelemente und der Text erscheinen nicht im Video.
+5. Am Mac „iPhone verbinden“ wählen und mit der iPhone-Kamera den QR-Code scannen. Der Prompter läuft auf dem Mac und folgt im Modus „Stimme“ dem iPhone-Mikrofon. Für die separate Aufnahme ohne Mac am Smartphone „Mit Mac verbinden“ und dann „Ohne Mac aufnehmen“ wählen. Beide Wege verlangen die Rückkamera. Nach dem Stopp den Take speichern oder teilen. Die Bedienelemente und der Text erscheinen nicht im Video.
 6. Über das Teilen-Menü in Safari lässt sich das Studio zum Home-Bildschirm hinzufügen.
 
 ## Entwicklung

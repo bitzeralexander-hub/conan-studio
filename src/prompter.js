@@ -1,3 +1,4 @@
+import { rearCamera } from './rear-camera.js'
 import {
   createElement,
   X,
@@ -41,6 +42,7 @@ function cameraError(e) {
   if (!window.isSecureContext) return 'Kamera und Mikrofon benötigen HTTPS.'
   if (e.name === 'NotAllowedError')
     return 'Kamera und Mikrofon in den Website-Einstellungen erlauben.'
+  if (e.name === 'OverconstrainedError') return 'Keine Rückkamera verfügbar.'
   if (e.name === 'NotFoundError')
     return 'Keine Kamera oder kein Mikrofon gefunden.'
   if (e.name === 'NotReadableError')
@@ -393,7 +395,7 @@ export function mountPrompter(
     stage = 'request'
     info = remote
       ? 'iPhone wird verbunden …'
-      : 'Kamera und Mikrofon erlauben oder ohne Kamera proben.'
+      : 'Rückkamera und Mikrofon erlauben oder ohne Kamera proben.'
     render()
     if (
       (!remote && !navigator.mediaDevices?.getUserMedia) ||
@@ -410,15 +412,7 @@ export function mountPrompter(
       if (remote && !remote.media.active) throw Error('offline')
       const captured = remote
         ? remote.media.clone()
-        : await navigator.mediaDevices.getUserMedia({
-            video: {
-              facingMode: { ideal: 'user' },
-              width: { ideal: portrait ? 1080 : 1920 },
-              height: { ideal: portrait ? 1920 : 1080 },
-              frameRate: { ideal: 30 },
-            },
-            audio: true,
-          })
+        : await rearCamera({ portrait })
       if (disposed || request !== ticket) {
         captured.getTracks().forEach((t) => t.stop())
         return

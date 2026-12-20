@@ -1,3 +1,4 @@
+import { rearCamera } from './rear-camera.js'
 import './wifi.css'
 import { connect, token, local } from './link'
 import QRCode from 'qrcode'
@@ -8,7 +9,7 @@ export function desk(el, onClose, onStream) {
   panel.innerHTML = `<div class="wifi-card">
  <div class="wifi-top"><img src="./icon.svg" width="36" alt=""> CONAN STUDIO<button aria-label="Schließen">×</button></div>
  <div class="wifi-grid"><div><small>WLAN · KAMERA</small><h1>iPhone verbinden</h1>
- <ol><li>Mac und iPhone mit demselben WLAN verbinden.</li><li>Code mit der iPhone-Kamera scannen und in Safari öffnen.</li><li>Rückkamera und Mikrofon freigeben. iPhone hochkant aufstellen.</li></ol>
+ <ol><li>Mac und iPhone mit demselben WLAN verbinden.</li><li>Code mit der iPhone-Kamera scannen und in Safari öffnen.</li><li>Rückkamera und Mikrofon freigeben. Am Mac ablesen und aufnehmen.</li></ol>
  <p>Bild und Ton laufen direkt zum Mac. ${local ? 'Die Kopplung bleibt im lokalen Netz.' : 'Nur die verschlüsselten Verbindungsdaten gehen über einen öffentlichen Dienst.'}</p></div>
  <div class="wifi-code"><canvas hidden></canvas><strong role="status">Code wird erstellt …</strong><button class="wifi-retry">Neuer Code</button></div>
  </div></div>`
@@ -37,7 +38,7 @@ export function desk(el, onClose, onStream) {
       status: async (msg) => {
         if (msg !== 'ready' || disposed || version !== id) return
         const url = new URL(location.href)
-        url.search = ''
+        url.search = '?mode=camera'
         url.hash = 'camera=' + secret + '.' + broker
         await QRCode.toCanvas(canvas, url.href, {
           width: 320,
@@ -88,8 +89,8 @@ export function phone(el, code) {
  <video autoplay muted playsinline></video>
  <div class="wifi-top"><img width="34" src="./icon.svg" alt="">IPHONE · KAMERA<span>WLAN</span></div>
  <div class="wifi-bottom"><strong role="status">Rückkamera verbinden</strong>
- <p>iPhone hochkant halten. Die Aufnahme startest du am Mac.</p>
- <button>Kamera und Mikrofon freigeben</button></div></section>`
+ <p>iPhone hochkant stellen. Teleprompter und Aufnahme laufen am Mac.</p>
+ <button>Rückkamera und Mikrofon freigeben</button></div></section>`
   const video = el.querySelector('video'),
     label = el.querySelector('strong'),
     note = el.querySelector('p'),
@@ -122,13 +123,7 @@ export function phone(el, code) {
     const id = ++version
     action.disabled = true
     try {
-      const media = await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: { exact: 'environment' },
-          width: { ideal: 1920 },
-          height: { ideal: 1080 },
-          frameRate: { ideal: 30, max: 30 },
-        },
+      const media = await rearCamera({
         audio: {
           echoCancellation: false,
           noiseSuppression: false,
@@ -181,8 +176,7 @@ export function phone(el, code) {
           label.textContent = states[s]
           indicator.textContent = s === 'running' ? '● REC' : 'WLAN'
           indicator.classList.toggle('red', s === 'running')
-          note.textContent =
-            'Rückkamera und Mikrofon aktiv. Safari offen lassen.'
+          note.textContent = 'Teleprompter am Mac · Safari offen lassen.'
         },
       })
     } catch (e) {

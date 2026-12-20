@@ -23,6 +23,12 @@ async function studio(browser, width) {
   await expect(page.locator('.team').first()).toHaveText('Bayern München')
   return page
 }
+async function solo(p) {
+  await expect(p.locator('.phone-pair')).toBeVisible()
+  await expect(p.locator('.csp')).toHaveCount(0)
+  await p.locator('.phone-pair summary').click()
+  await p.locator('[data-a=solo]').click()
+}
 for (const width of [320, 390, 440])
   test('WebKit ' + width, async () => {
     const b = await webkit.launch()
@@ -75,6 +81,7 @@ for (const width of [320, 390, 440])
       await click('script')
       await expect(p.locator('#draft')).toHaveValue(/Kopfball von Upamecano/)
       await click('camera')
+      await solo(p)
       await expect(p.locator('.csp')).toBeVisible()
       await p.screenshot({ path: test.info().outputPath('prompter.png') })
       await fit()
@@ -96,7 +103,20 @@ test('Aufnahme mit Testkamera', async () => {
       if (m.type() === 'warning' || m.type() === 'error')
         console.log(m.text().slice(0, 250))
     })
-    await p.getByText('Prompter starten').click()
+    await p.evaluate(() => {
+      const capture = navigator.mediaDevices.getUserMedia.bind(
+        navigator.mediaDevices,
+      )
+      navigator.mediaDevices.getUserMedia = ({ video, audio }) => {
+        window.facing = video.facingMode
+        return capture({ video: true, audio })
+      }
+    })
+    await p.getByText('Mit Mac verbinden').click()
+    await solo(p)
+    expect(await p.evaluate(() => window.facing)).toEqual({
+      exact: 'environment',
+    })
     await p.locator('.csp-follow').click()
     await expect(p.locator('.csp-follow')).toHaveText('Tempo')
     await p.getByRole('button', { name: 'Aufnehmen', exact: true }).click()
@@ -151,6 +171,7 @@ test('iPad im Querformat mit Leipziger Spielbildern', async () => {
     await p.locator('.games-picker summary').click()
     await p.locator('[data-a=bvb]').click()
     await p.locator('[data-a=camera]').first().click()
+    await solo(p)
     await expect(p.locator('canvas')).toHaveAttribute('data-cue', 'loss')
     const box = await p.locator('canvas').boundingBox()
     const band = await p.locator('.csp-window').boundingBox()
@@ -273,6 +294,7 @@ test('Spielmenü, Originalausschnitte und neue Spielbilder', async () => {
       await expect(p.locator('#lines article').first()).toBeVisible()
       await p.locator('nav [data-a=games]').click()
       await p.locator('nav [data-a=camera]').click()
+      await solo(p)
       await expect(p.locator('.csp canvas')).toHaveAttribute('data-cue', /.+/)
       await p
         .getByRole('button', { name: 'Schließen', exact: true })
@@ -290,4 +312,36 @@ test('Stimmerkennung der drei weiteren Spiele', () => {
     ['bayer', 'fernández', 'fernandez'],
   ])
     expect(alignment(id, spoken).update(spoken, 0).face).toBe(key)
+})
+
+test('iPhone fordert Kopplung an und verwirft eine falsche Frontkamera', async () => {
+  const b = await webkit.launch()
+  try {
+    const p = await studio(b, 390)
+    await p.goto(target + '?take=pokal')
+    await expect(p.locator('.phone-pair')).toBeVisible()
+    await expect(p.locator('.csp')).toHaveCount(0)
+    await p.evaluate(() => {
+      window.calls = []
+      MediaDevices.prototype.getUserMedia = async ({ video }) => {
+        window.calls.push(video.facingMode)
+        const track = {
+          getSettings: () => ({ facingMode: 'user' }),
+          stop: () => (window.stopped = true),
+        }
+        return { getVideoTracks: () => [track], getTracks: () => [track] }
+      }
+    })
+    await solo(p)
+    await expect(p.locator('.csp-message')).toContainText(
+      'Keine Rückkamera verfügbar',
+    )
+    expect(await p.evaluate(() => [window.calls, window.stopped])).toEqual([
+      [{ exact: 'environment' }],
+      true,
+    ])
+    await expect(p.locator('.csp.has-camera')).toHaveCount(0)
+  } finally {
+    await b.close()
+  }
 })

@@ -64,7 +64,10 @@ test('iPhone über WLAN, Aufnahme nur mit Fernkamera', async () => {
       pixels[0],
       pixels[0],
     ).data
+    expect(new URL(link).searchParams.get('mode')).toBe('camera')
     await phone.goto(link)
+    await expect(phone.locator('.wifi-phone')).toBeVisible()
+    await expect(phone.locator('.csp')).toHaveCount(0)
     await phone.evaluate(() => {
       const original = navigator.mediaDevices.getUserMedia.bind(
         navigator.mediaDevices,
@@ -120,6 +123,9 @@ test('iPhone über WLAN, Aufnahme nur mit Fernkamera', async () => {
       'Aufnahme läuft',
       { timeout: 8500 },
     )
+    await expect(desk.locator('.csp-script')).toBeVisible()
+    await expect(desk.locator('.csp-script .read').first()).toBeAttached()
+    await expect(phone.locator('.csp-script,.csp-start')).toHaveCount(0)
     await desk.waitForTimeout(1400)
     await desk.locator('.csp-start').click()
     await expect(desk.locator('.csp-review')).toBeVisible()
@@ -154,6 +160,9 @@ test('iPhone über WLAN, Aufnahme nur mit Fernkamera', async () => {
     await desk.waitForTimeout(1000)
     await phone.locator('.wifi-phone button').evaluate((b) => b.click())
     await expect(desk.locator('.csp-review')).toBeVisible({ timeout: 10000 })
+    await phone.reload()
+    await expect(phone.getByText('Kamera neu verbinden')).toBeVisible()
+    await expect(phone.locator('.csp')).toHaveCount(0)
     expect(await desk.evaluate(() => window.macCalls)).toBe(0)
   } finally {
     await desktop.close()
