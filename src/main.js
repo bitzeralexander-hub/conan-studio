@@ -1,0 +1,149 @@
+import '@fontsource-variable/inter/index.css'
+import '@fontsource/barlow-condensed/latin-700.css'
+import './styles.css'
+import {topics} from './filters'
+let topic='Alle'
+import {createElement,NotebookPen,ArrowUpRight,Video,Copy,Download,Check,Plus,ChevronRight,Search,Newspaper,MessageCircle,Clock3,ArrowRight,Info,Upload,Goal,ScrollText,RotateCcw,FileText,X,Trash2,AudioLines,LayoutGrid,Mic,ArrowLeft} from 'lucide'
+import {matches} from './matches'
+import {original} from './original'
+import {mountPrompter} from './prompter'
+import {mountIngest} from './ingest'
+
+const app=document.querySelector('#app'), overlay=document.querySelector('#overlay')
+const icon=(i,size=20)=>createElement(i,{width:size,height:size,'aria-hidden':true,'stroke-width':1.9}).outerHTML
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(a,t,c='',label='')=>`<button data-a="${a}" class="${c}" ${label?`aria-label="${label}"`:''}>${t}</button>`
+const ext=(url,t)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(t)} ${icon(ArrowUpRight,17)}</a>`
+const key=()=> 'cf2-'+m.id
+let m=matches[0],view='games',tab='events',data,source='original',cleanup,toastTimer,query='',page=0
+function notice(t){
+ const el=document.querySelector('#toast');el.textContent=t;el.classList.add('visible')
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),2700)
+}
+function read(){
+ data={script:m.script,imports:[]}
+ try{Object.assign(data,JSON.parse(localStorage.getItem(key())||'{}'))}catch{notice('Lokaler Speicher ist nicht verfügbar.')}
+ source=data.imports[0]?.id||'original';query='';topic='Alle';page=0
+}
+function save(){
+ try{localStorage.setItem(key(),JSON.stringify(data));return true}
+ catch{notice('Speicher voll. Bitte den Text als Datei sichern.');return false}
+}
+const short=()=>m.id==='fcb'?['FCB','SVW']:['RBL','BVB']
+const title=()=>short().join(' vs. ')
+const duration=()=>Math.round((data.script.trim().match(/\S+/g)||[]).length*60/155)
+function header(){
+ return `<header><div class="brand"><img src="./icon.svg" width="36" alt="">CONAN <span>STUDIO</span></div>
+ <div class="tools">${btn('ingest',icon(Upload,18)+' Import','import')}${btn('help',icon(Info),'round','Über das Studio')}</div></header>
+ <div class="switch" aria-label="Spiel wählen">${matches.map(x=>btn(x.id,`<i></i>${x.id==='fcb'?'Bayern · Bremen':'Leipzig · BVB'}`,x===m?'active':'')).join('')}</div>`
+}
+function nav(){
+ return `<nav>${[['games','Spiele',LayoutGrid],['transcript','Transkript',AudioLines],['script','Skript',NotebookPen],['camera','Prompter',Video]].map(([a,t,i])=>btn(a,icon(i,23)+t,a===view?'active':'')).join('')}</nav>`
+}
+function hero(){
+ const team=(i,n)=>`<div class="team"><img src="./${short()[i].toLowerCase()}.png" alt="">${n}</div>`
+ return `<div class="hero ${m.id}"><div class="cap">BUNDESLIGA <span>/</span> 14. SPIELTAG</div>
+ <div class="score">${team(0,m.home)}<div class="result">${m.score}<small>ENDE</small></div>${team(1,m.away)}</div>
+ <div class="venue">${m.date} &nbsp;·&nbsp; ${m.stadium}</div></div>`
+}
+function studio(){
+ return `<div class="overview"><div>${hero()}<section class="story">
+ <div class="label">${icon(ScrollText,17)} DEIN REEL <span>ca. ${duration()} Sek.</span></div>
+ <h1>${m.headline}</h1><p>${m.summary}</p>
+ <div class="row">${btn('camera',icon(Video)+' Prompter starten','primary')}${btn('script',icon(NotebookPen)+' Skript','secondary')}</div></section>
+ ${btn(data.imports.length?'transcript':'ingest',icon(AudioLines,24)+`<span>${data.imports.length?'Spieltranskript öffnen':'Kommentarton aufnehmen'}<small>${data.imports.length?esc(data.imports[0].label):'Oder Spiel als Datei importieren'}</small></span>`+icon(ChevronRight),'audio')}</div>
+ <section class="research"><div class="tabs">${[['events','Szenen',Goal],['comments','Stimmen',MessageCircle],['sources','Berichte',Newspaper]].map(([a,t,i])=>btn(a,icon(i,16)+t,tab===a?'active':'')).join('')}</div>
+ <div id="feed">${feed()}</div></section></div>`
+}
+function add(label,a){return btn(a,icon(Plus,19),'round add',label+' ins Skript übernehmen')}
+function feed(){
+ if(tab==='sources')return m.sources.map(x=>`<div class="link">${ext(x.url,x.title)}</div>`).join('')
+ if(tab==='comments')return m.comments.map((x,i)=>`<article><div><p>${esc(x.text)}</p>${ext(x.url,x.source)}</div>${add('Stimme','comment-'+i)}</article>`).join('')
+ return m.events.map((x,i)=>`<article><time>${x.time}</time><div><b>${x.title}</b><p>${x.text}</p></div>${add('Szene','event-'+i)}</article>`).join('')
+}
+function rows(){return data.imports.find(x=>x.id===source)?.rows||original[m.id].map(([n,text])=>({time:'00:'+String(n).padStart(2,'0'),text}))}
+function list(){
+ const lines=rows().map((x,i)=>({...x,i})).filter(x=>topics[topic].test(x.text)&&x.text.toLocaleLowerCase('de').includes(query.toLocaleLowerCase('de')))
+ const size=60
+ return `<div class="count">${lines.length} Abschnitte ${lines.length>size?'· Seite '+(page+1)+' von '+Math.ceil(lines.length/size):''}</div>`+lines.slice(page*size,(page+1)*size).map(x=>`<article><time>${esc(x.time)}</time><p>${esc(x.text)}</p>${add('Passage','line-'+x.i)}</article>`).join('')+`<div class="row">${page?btn('prev','Zurück','secondary'):''}${(page+1)*size<lines.length?btn('next','Weiter','secondary'):''}</div>`
+}
+function transcript(){
+ return `<section class="panel"><div class="heading"><h1>Transkript</h1>${btn('download',icon(Download),'round','Transkript herunterladen')}</div>
+ <select aria-label="Transkript auswählen" id="source">${[...data.imports,{id:'original',label:'Conans Moderation · '+(m.id==='fcb'?'26':'65')+' Sek.'}].map(x=>`<option value="${esc(x.id)}" ${x.id===source?'selected':''}>${esc(x.label)}</option>`).join('')}</select>
+ <p class="hint">${source==='original'?'Conans eigener Reel-Text, sprachlich bereinigt. Für das vollständige Spiel brauchst du den Kommentarton.':'Lokaler Import. Prüfe Spielernamen und Zeiten vor der Aufnahme.'}</p>
+ <div class="row">${btn('ingest',icon(Mic)+' Spiel aufnehmen oder laden','secondary')}${source==='original'?'':btn('delete',icon(Trash2),'round','Import löschen')}</div>
+ <label class="find">${icon(Search)}<input type="search" value="${esc(query)}" placeholder="Spieler oder Szene suchen" aria-label="Transkript durchsuchen"></label>
+ <div class="filter">${Object.keys(topics).map(x=>btn(x,x,x===topic?'active':'')).join('')}</div><div id="lines">${list()}</div></section>`
+}
+function editor(){
+ return `<section class="panel"><div class="heading"><h1>Dein Skript</h1>${btn('reset',icon(RotateCcw),'round','Skript zurücksetzen')}${btn('copy',icon(Copy),'round','Skript kopieren')}</div>
+ <div class="label">${icon(Clock3,16)} <strong id="duration">CA. ${duration()} SEK.</strong><span id="saved">Auf diesem Gerät</span></div>
+ <textarea aria-label="Skript bearbeiten" id="draft" spellcheck="true" placeholder="Dein Einstieg …">${esc(data.script)}</textarea>
+ <div class="row">${btn('camera',icon(Video)+' Prompter starten','primary')}${btn('export',icon(Download),'round','Skript sichern')}</div>
+ <p class="hint">Über das Plus bei Szenen, Stimmen und im Transkript fügst du Text vor deiner Abschlussfrage ein.</p>
+ ${btn('transcript','Zum Transkript '+icon(ArrowRight,17),'textbtn')}</section>`
+}
+function render(top=true){
+ app.innerHTML=header()+(view==='games'?studio():view==='transcript'?transcript():editor())+nav()
+ if(top)scrollTo(0,0)
+}
+function close(){
+ const clean=cleanup;cleanup=null;clean?.();overlay.replaceChildren();overlay.hidden=true;app.inert=false
+ document.body.classList.remove('lock')
+}
+function open(mode){
+ document.querySelector('#toast').classList.remove('visible')
+ if(mode==='camera'&&!data.script.trim()){view='script';render();notice('Schreib zuerst deinen Text.');return}
+ overlay.hidden=false;app.inert=true;document.body.classList.add('lock')
+ if(mode==='camera')cleanup=mountPrompter(overlay,{text:data.script,onClose:close,onSave:t=>{data.script=t;save();render(false)}})
+ if(mode==='ingest')cleanup=mountIngest(overlay,{matchTitle:title(),onClose:close,onImport:(lines,label)=>{
+  if(!lines.length)return notice('Keine Sprache erkannt.')
+  source=crypto.randomUUID();data.imports.unshift({id:source,label:label||'Spielaufnahme',rows:lines})
+  save();query='';topic='Alle';page=0;view='transcript';close();render()
+ }})
+ if(mode==='help'){
+ overlay.innerHTML=`<section class="panel help"><div class="heading"><h1>Conan Studio</h1>${btn('close',icon(X),'round','Schließen')}</div>
+ <p>Wähle ein Spiel. Übernimm Szenen mit + ins Skript oder lade den Kommentarton unter Import. Für eine ganze Partie empfiehlt sich ein Computer. Übertrage das exportierte Transkript als Textdatei auf dein iPhone.</p>
+ <p>In Safari über Teilen und „Zum Home-Bildschirm“ installieren. Erlaube Kamera und Mikrofon im Prompter. Die grüne Markierung folgt deinem eingestellten Lesetempo.</p>
+ <p>Skripte und importierte Texte bleiben im jeweiligen Browser. Sichere Aufnahmen und Exporte über „Dateien“. Es gibt keine automatische Synchronisierung.</p>
+ <h2>Bildnachweise</h2><p>Archivbilder der Stadien, im Layout beschnitten und abgedunkelt.</p>
+ ${ext('https://commons.wikimedia.org/wiki/File:Allianz_Arena_during_a_match_between_Bayern_Munich_and_1860_Munich.jpg','München · Tobias Kage')} ${ext('https://creativecommons.org/licenses/by-sa/3.0/','CC BY-SA 3.0')}
+ ${ext('https://commons.wikimedia.org/wiki/File:Red_Bull_Arena_Inside3.JPG','Leipzig · Jacktd')} ${ext('https://creativecommons.org/licenses/by-sa/3.0/de/','CC BY-SA 3.0 DE')}
+ <p>Vereinswappen von Wikimedia Commons und FotMob. Alle Marken gehören ihren jeweiligen Inhabern.</p></section>`
+ overlay.querySelector('button').onclick=close
+ }
+}
+function download(t,name){
+ const link=document.createElement('a');link.download=title()+' '+name+'.txt';link.href=URL.createObjectURL(new Blob([t],{type:'text/plain;charset=utf-8'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+app.addEventListener('input',e=>{
+ if(e.target.id==='draft'){data.script=e.target.value;document.querySelector('#duration').textContent='CA. '+duration()+' SEK.';document.querySelector('#saved').textContent=save()?'Lokal gespeichert':'Nicht gespeichert'}
+ if(e.target.type==='search'){query=e.target.value;page=0;document.querySelector('#lines').innerHTML=list()}
+})
+app.addEventListener('change',e=>{if(e.target.id==='source'){source=e.target.value;query='';topic='Alle';page=0;render()}})
+app.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return
+ const a=b.dataset.a
+ if(Object.hasOwn(topics,a)){topic=a;page=0;for(const x of b.parentNode.children)x.classList.toggle('active',x===b);document.querySelector('#lines').innerHTML=list();return}
+ if(['fcb','bvb'].includes(a)){m=matches.find(x=>x.id===a);read();render();return}
+ if(['games','script','transcript'].includes(a)){view=a;render();return}
+ if(['events','sources','comments'].includes(a)){tab=a;render(false);return}
+ if(['camera','ingest','help'].includes(a)){open(a);return}
+ if(a==='reset'&&confirm('Den Entwurf durch das ursprüngliche Skript ersetzen?')){data.script=m.script;save();render()}
+ if(a==='copy'){try{await navigator.clipboard.writeText(data.script);notice('Skript kopiert')}catch{document.querySelector('#draft').select();notice('Text markiert. Wähle Kopieren.')}}
+ if(a==='download')download(rows().map(x=>x.time+' '+x.text).join('\n'),'Transkript')
+ if(a==='export')download(data.script,'Skript')
+ if(a==='delete'&&confirm('Dieses Transkript vom Gerät löschen?')){data.imports=data.imports.filter(x=>x.id!==source);save();read();render()}
+ if(a==='prev'||a==='next'){page+=a==='next'?1:-1;render()}
+ if(a.includes('-')){
+ const [kind,i]=a.split('-')
+ const t=kind==='event'?m.events[i].text:kind==='line'?rows()[i].text:m.comments[i].text
+ if(data.script.includes(t)){notice('Schon im Skript');return}
+ const end=data.script.lastIndexOf('Mein Name ist Conan')
+ data.script=end<0?[data.script,t].join('\n\n').trim():[data.script.slice(0,end).trim(),t,data.script.slice(end)].join('\n\n').trim()
+ if(save())notice('Ins Skript übernommen')
+ b.innerHTML=icon(Check);if(view==='games')document.querySelector('.story .label span').textContent='ca. '+duration()+' Sek.'
+ }
+})
+read();render()
+
