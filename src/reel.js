@@ -1,16 +1,29 @@
+import { players, playerCues } from './players.js'
 // The same 9:16 canvas is used for preview and recording. All reader UI stays in the DOM.
 const faces = {
   upa: 658554,
   kane: 194165,
   diaz: 860914,
   bischof: 1286183,
-  anton: 664970,
+  ...Object.fromEntries(Object.entries(players).map(([k, v]) => [k, v[0]])),
   ryerson: 659272,
   nusa: 1248482,
   baumgartner: 747718,
   nkunku: 704523,
 }
 const plans = {
+  prag: [
+    [/^(prag|slavia|fehlpass|konter|hause)$/, 'prague'],
+    ...playerCues('prag'),
+  ],
+  pokal: [
+    [/^(frankfurt|einwurf|verlängerung|frankfurter|dortmund)$/, 'cup'],
+    ...playerCues('pokal'),
+  ],
+  bayer: [
+    [/^(vorsprung|livetabelle|leverkusen|abseits)$/, 'turn'],
+    ...playerCues('bayer'),
+  ],
   fcb: [
     [/^(dayot|upamecano|upa)$/, 'upa'],
     [/^(harry|kane)$/, 'kane'],
@@ -108,7 +121,7 @@ export function createReel(canvas, video, match, getState) {
   const timeline = []
   const ctx = canvas.getContext('2d', { alpha: false })
   const id = match.id,
-    teams = id === 'fcb' ? ['fcb', 'svw'] : ['rbl', 'bvb']
+    teams = match.teams
   const assets = new Map()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   let cues = [],
@@ -131,7 +144,7 @@ export function createReel(canvas, video, match, getState) {
   let failed = false
   const ready = Promise.all([
     ...teams.map((t) => load(t, t + '.png')),
-    load('bg', id === 'fcb' ? 'munich.jpg' : 'leipzig.jpg'),
+    load('bg', match.bg),
     ...[...new Set(plans[id].map((x) => x[1]))]
       .filter((k) => !['stats', 'clear'].includes(k))
       .map((k) =>

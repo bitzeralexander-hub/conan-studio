@@ -14,6 +14,7 @@ import {
   Check,
   Plus,
   ChevronRight,
+  ChevronDown,
   Search,
   Newspaper,
   MessageCircle,
@@ -101,15 +102,44 @@ function save() {
     return false
   }
 }
-const short = () => (m.id === 'fcb' ? ['FCB', 'SVW'] : ['RBL', 'BVB'])
+const short = () => m.teams.map((t) => t.toUpperCase())
 const title = () => short().join(' vs. ')
 const duration = () =>
   Math.round(((data.script.trim().match(/\S+/g) || []).length * 60) / 155)
 function header() {
   return `<header><div class="brand"><img src="./icon.svg" width="36" alt="">CONAN <span>STUDIO</span></div>
  <div class="tools">${btn('ingest', icon(Upload, 18) + ' Import', 'import')}${btn('help', icon(Info), 'round', 'Über das Studio')}</div></header>
- <div class="switch" aria-label="Spiel wählen">${matches.map((x) => btn(x.id, `<i></i>${x.id === 'fcb' ? 'Bayern · Bremen' : 'Leipzig · BVB'}`, x === m ? 'active' : '')).join('')}</div>`
+ <details class="games-picker"><summary aria-label="Spiel wechseln, ${m.label}">${crests(m)}<span><small>Spiel wechseln</small>${m.label}</span>${icon(ChevronDown)}</summary>
+ <div class="games-options">${[...matches]
+   .sort((a, b) =>
+     b.date
+       .split('.')
+       .reverse()
+       .join('')
+       .localeCompare(a.date.split('.').reverse().join('')),
+   )
+   .map(
+     (x) =>
+       `<button data-a="${x.id}" aria-current="${x === m}">${crests(x)}<span>${x.label}<small>${x.date.slice(0, 5)} · ${x.competition}</small></span><b>${x.score}</b></button>`,
+   )
+   .join('')}</div></details>`
 }
+function crests(x) {
+  return `<span class="crests">${x.teams.map((k) => `<img alt="" src="./${k}.png">`).join('')}</span>`
+}
+function dismissMenu(e) {
+  const menu = app.querySelector('.games-picker[open]')
+  if (!menu) return
+  if (e.key === 'Escape') {
+    menu.open = false
+    menu.querySelector('summary').focus()
+  } else if (!menu.contains(e.target)) menu.open = false
+}
+document.addEventListener('pointerdown', dismissMenu)
+document.addEventListener('focusin', dismissMenu)
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') dismissMenu(e)
+})
 function nav() {
   return `<nav>${[
     ['games', 'Spiele', LayoutGrid],
@@ -123,14 +153,15 @@ function nav() {
 function hero() {
   const team = (i, n) =>
     `<div class="team"><img src="./${short()[i].toLowerCase()}.png" alt="">${n}</div>`
-  return `<div class="hero ${m.id}"><div class="cap">BUNDESLIGA <span>/</span> 14. SPIELTAG</div>
+  return `<div class="hero ${m.id}" style="--photo:url('${new URL(m.bg, document.baseURI).href}')"><div class="cap">${m.competition.toUpperCase()} <span>/</span> ${m.round.toUpperCase()}</div>
  <div class="score">${team(0, m.home)}<div class="result">${m.score}<small>ENDE</small></div>${team(1, m.away)}</div>
  <div class="venue">${m.date} &nbsp;·&nbsp; ${m.stadium}</div></div>`
 }
 function studio() {
   return `<div class="overview"><div>${hero()}<section class="story">
- <div class="label">${icon(ScrollText, 17)} DEIN REEL <span>ca. ${duration()} Sek.</span></div>
+ <div class="label">${icon(ScrollText, 17)} ${m.excerpt ? 'SKRIPTENTWURF' : 'DEIN REEL'} <span>ca. ${duration()} Sek.</span></div>
  <h1>${m.headline}</h1><p>${m.summary}</p>
+ ${m.clip ? `<a class="reel-link" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/shorts/${m.clip}">${icon(Video, 17)} Conans Short ansehen ${icon(ArrowUpRight, 16)}</a>` : ''}
  <div class="row">${btn('camera', icon(Video) + (wifiMode ? ' iPhone verbinden' : ' Prompter starten'), 'primary')}${btn('script', icon(NotebookPen) + ' Skript', 'secondary')}</div></section>
  ${btn('placement', icon(Images, 24) + '<span>Bilder platzieren<small>Spieler und Szenen verschieben</small></span>' + icon(ChevronRight), 'audio')}
  ${btn(data.imports.length ? 'transcript' : 'ingest', icon(AudioLines, 24) + `<span>${data.imports.length ? 'Spieltranskript öffnen' : 'Kommentarton aufnehmen'}<small>${data.imports.length ? esc(data.imports[0].label) : 'Oder Spiel als Datei importieren'}</small></span>` + icon(ChevronRight), 'audio')}</div>
@@ -197,8 +228,8 @@ function list() {
 }
 function transcript() {
   return `<section class="panel"><div class="heading"><h1>Transkript</h1>${btn('download', icon(Download), 'round', 'Transkript herunterladen')}</div>
- <select aria-label="Transkript auswählen" id="source">${[...data.imports, { id: 'original', label: 'Conans Moderation · ' + (m.id === 'fcb' ? '26' : '65') + ' Sek.' }].map((x) => `<option value="${esc(x.id)}" ${x.id === source ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
- <p class="hint">${source === 'original' ? 'Conans eigener Reel-Text, sprachlich bereinigt. Für das vollständige Spiel brauchst du den Kommentarton.' : 'Lokaler Import. Prüfe Spielernamen und Zeiten vor der Aufnahme.'}</p>
+ <select aria-label="Transkript auswählen" id="source">${[...data.imports, { id: 'original', label: m.excerpt ? 'Conans Reel · Ausschnitt' : 'Conans Moderation · ' + (m.id === 'fcb' ? '26' : '65') + ' Sek.' }].map((x) => `<option value="${esc(x.id)}" ${x.id === source ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
+ <p class="hint">${source === 'original' ? (m.excerpt ? 'Ausschnitt aus Conans Instagram-Reel (' + m.excerpt + ' in der Bildschirmaufnahme). Zeiten ab Ausschnittbeginn. Der Skriptentwurf ist separat verfasst.' : 'Conans eigener Reel-Text, sprachlich bereinigt. Für das vollständige Spiel brauchst du den Kommentarton.') : 'Lokaler Import. Prüfe Spielernamen und Zeiten vor der Aufnahme.'}</p>
  <div class="row">${btn('ingest', icon(Mic) + ' Spiel aufnehmen oder laden', 'secondary')}${source === 'original' ? '' : btn('delete', icon(Trash2), 'round', 'Import löschen')}</div>
  <label class="find">${icon(Search)}<input type="search" value="${esc(query)}" placeholder="Spieler oder Szene suchen" aria-label="Transkript durchsuchen"></label>
  <div class="filter">${Object.keys(topics)
@@ -315,6 +346,7 @@ function open(mode) {
  ${ext('https://commons.wikimedia.org/wiki/File:Allianz_Arena_during_a_match_between_Bayern_Munich_and_1860_Munich.jpg', 'München · Tobias Kage')} ${ext('https://creativecommons.org/licenses/by-sa/3.0/', 'CC BY-SA 3.0')}
  ${ext('https://commons.wikimedia.org/wiki/File:Red_Bull_Arena_Inside3.JPG', 'Leipzig · Jacktd')} ${ext('https://creativecommons.org/licenses/by-sa/3.0/de/', 'CC BY-SA 3.0 DE')}
  <p>Spielerporträts von FotMob. Standbilder aus Conans Leipzig-Reel und dem Bayern-Schnitt mit Bildern von Getty Images und imago über den FC Bayern sowie der Sportschau. Nutzungsrechte vor Veröffentlichung prüfen.</p>
+ <p>Weitere Spielbilder stammen aus den verlinkten Berichten der Sportschau (Getty Images), von Eintracht Frankfurt und Borussia Dortmund. Die Originalvideos findest du unter Berichte.</p>
  <p>Vereinswappen von Wikimedia Commons und FotMob. Alle Marken gehören ihren jeweiligen Inhabern.</p></section>`
     overlay.querySelector('button').onclick = close
   }
@@ -364,10 +396,16 @@ app.addEventListener('click', async (e) => {
     document.querySelector('#lines').innerHTML = list()
     return
   }
-  if (['fcb', 'bvb'].includes(a)) {
-    m = matches.find((x) => x.id === a)
+  const game = matches.find((x) => x.id === a)
+  if (game) {
+    m = game
+    const url = new URL(location.href)
+    url.searchParams.delete('take')
+    url.searchParams.set('game', a)
+    history.replaceState(null, '', url)
     read()
     render()
+    app.querySelector('.games-picker summary').focus({ preventScroll: true })
     return
   }
   if (['games', 'script', 'transcript'].includes(a)) {
@@ -486,7 +524,12 @@ if (cameraCode) {
         'Verbindung nicht verfügbar. Bitte den QR-Code erneut scannen.'
     })
 } else {
-  if (selected) m = selected
+  m =
+    selected ||
+    matches.find(
+      (x) => x.id === new URLSearchParams(location.search).get('game'),
+    ) ||
+    matches[0]
   read()
   render()
   if (selected) open('camera')

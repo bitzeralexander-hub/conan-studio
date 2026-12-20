@@ -1,6 +1,12 @@
+import { archive } from './archive.js'
 export const matches = [
   {
     id: 'fcb',
+    teams: ['fcb', 'svw'],
+    label: 'Bayern · Bremen',
+    bg: 'munich.jpg',
+    competition: 'Bundesliga',
+    round: '14. Spieltag',
     home: 'Bayern München',
     away: 'Werder Bremen',
     date: '18.12.2026',
@@ -101,6 +107,12 @@ Mein Name ist Conan. Was meint ihr?`,
   },
   {
     id: 'bvb',
+    clip: '9sgqIC-cEO0',
+    teams: ['rbl', 'bvb'],
+    label: 'Leipzig · BVB',
+    bg: 'leipzig.jpg',
+    competition: 'Bundesliga',
+    round: '14. Spieltag',
     home: 'RB Leipzig',
     away: 'Borussia Dortmund',
     date: '19.12.2026',
@@ -204,4 +216,5 @@ Mein Name ist Conan. Was meint ihr?`,
       },
     ],
   },
+  ...archive,
 ]

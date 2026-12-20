@@ -1,7 +1,9 @@
+import { aliases } from './players.js'
 import { original } from './original.js'
 // German partial hypotheses are revised while speaking. Align their suffix to
 // nearby script words and treat names as independent, reversible picture cues.
 const names = {
+  ...aliases,
   fcb: {
     upa: 'dayot upamecano upa opa',
     kane: 'harry kane kain käme keene ken',
@@ -48,7 +50,7 @@ export function alignment(id, text) {
         ...words,
         ...tokens(original[id].map((x) => x[1]).join(' ')),
         ...Object.values(names[id]).join(' ').split(' '),
-        ...extras[id].split(' '),
+        ...(extras[id] || '').split(' '),
         ...Object.values(variants),
         '[unk]',
       ].filter(Boolean),

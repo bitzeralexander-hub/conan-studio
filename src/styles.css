@@ -60,7 +60,6 @@ button:active {
 .brand,
 .tools,
 header,
-.switch,
 .row,
 .heading,
 .label,
@@ -118,29 +117,120 @@ header {
 .tools .round {
   margin-right: -9px;
 }
-.switch {
-  border-radius: 15px;
-  background: #1a1e23;
-  padding: 4px;
+.games-picker {
+  position: relative;
+  z-index: 5;
   margin-bottom: 14px;
-  gap: 2px;
+  font-size: 15px;
+  font-weight: 700;
 }
-.switch button {
-  flex: 1;
-  color: #afb5bc;
-  white-space: nowrap;
+.games-picker summary,
+#app .games-options button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  cursor: pointer;
+  text-align: left;
+  justify-content: flex-start;
+  background: #1a1f25;
+  border-radius: 14px;
+  width: 100%;
+  border: 1px solid #ffffff0f;
+  min-height: 60px;
 }
-.switch .active {
-  background: #333940;
+.games-picker summary {
+  list-style: none;
+}
+.games-picker summary::-webkit-details-marker {
+  display: none;
+}
+.games-picker summary svg,
+.games-options b {
+  margin-left: auto;
+  color: var(--green);
+}
+.games-options b {
+  font-variant-numeric: tabular-nums;
+  font-size: 17px;
+  color: #e3e7ed;
+}
+.games-picker[open] summary svg {
+  transform: rotate(180deg);
+}
+.games-picker small {
+  display: block;
+  color: #aab1bb;
+  font-size: 12px;
+  font-weight: 530;
+  letter-spacing: 0;
+}
+.games-picker .crests {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.crests img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 3px #0006);
+}
+.crests img + img {
+  margin-left: -6px;
+}
+.games-options {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  background: #161b20;
+  border: 1px solid #3c4248;
+  border-radius: 17px;
+  box-shadow: 0 20px 46px #0009;
+  padding: 5px;
+  max-height: min(65dvh, 410px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#app .games-options button {
+  background: transparent;
+  border-color: transparent;
+  padding: 9px 8px;
+  gap: 12px;
   border-radius: 11px;
-  color: white;
-  box-shadow: 0 2px 6px #0003;
 }
-.switch .active i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--green);
+#app .games-options button:hover {
+  background: #242b33;
+}
+#app .games-options [aria-current='true'] {
+  background: #293421;
+  color: var(--green);
+}
+.games-options [aria-current='true'] b {
+  color: inherit;
+}
+#app .reel-link {
+  width: fit-content;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 44px;
+  text-decoration: none;
+  margin: -8px 0 8px;
+}
+@media (max-width: 370px) {
+  .games-picker .crests img {
+    width: 26px;
+    height: 26px;
+  }
+  .games-picker small {
+    font-size: 11px;
+  }
+  #app .games-options button {
+    gap: 9px;
+    font-size: 13px;
+  }
 }
 .hero {
   border-radius: 20px;
@@ -158,10 +248,7 @@ header {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: center 52% / cover url(/munich.jpg);
-}
-.hero.bvb:before {
-  background-image: url(/leipzig.jpg);
+  background: center 52% / cover var(--photo);
 }
 .hero:after {
   background: linear-gradient(180deg, #100d0ec9, #110a0b96 50%, #0a0b0eea);
@@ -478,7 +565,7 @@ textarea {
     max-width: 1140px;
     padding: 25px 36px 130px;
   }
-  .switch {
+  .games-picker {
     max-width: 470px;
     margin: 22px auto 28px;
   }
@@ -516,7 +603,6 @@ textarea {
     padding-left: 12px;
     padding-right: 12px;
   }
-  #app .switch button,
   #app .tabs button,
   #app .row button:not(.round) {
     font-size: 13px;

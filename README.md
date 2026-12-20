@@ -2,7 +2,13 @@
 
 [Web-App öffnen](https://bitzeralexander-hub.github.io/conan-studio/)
 
-Mobiler Prototyp für den 14. Bundesliga-Spieltag 2026/27. Bayern gegen Bremen und Leipzig gegen Dortmund enthalten redaktionelle Skripte, gekürzte und sprachlich bereinigte Creator-Transkripte, Schlüsselszenen, Fanreaktionen und verlinkte Berichte. Die Berichte sind eine Momentaufnahme. Es gibt keinen Live-Feed und keine vorinstallierten TV-Kommentare.
+Mobiles Studio mit fünf Partien aus Bundesliga, DFB-Pokal und Champions League. Bayern gegen Bremen und Leipzig gegen Dortmund enthalten redaktionelle Skripte, gekürzte und sprachlich bereinigte Creator-Transkripte, Schlüsselszenen, Fanreaktionen und verlinkte Berichte. Die Berichte sind eine Momentaufnahme. Es gibt keinen Live-Feed und keine vorinstallierten TV-Kommentare.
+
+## Spiel wechseln
+
+Oben die aktuelle Paarung aufklappen. Die Liste ist nach Datum sortiert. Die Auswahl wechselt auch im Skript und im Transkript. Die Adressen mit `?game=prag`, `?game=pokal` oder `?game=bayer` öffnen die neuen Dashboards. Mit `?take=` statt `?game=` startet direkt die Kameraansicht.
+
+Die drei zusätzlichen Skriptentwürfe basieren auf den sichtbaren Instagram-Ausschnitten und den verlinkten Spielberichten. Das Transkript enthält nur die im Mitschnitt vorhandenen, sprachlich bereinigten Passagen. Für Prag ist das 1:55 bis 2:12, für Frankfurt 2:24 bis 2:38 und für Leverkusen 2:53 bis 3:02. Der Short-Link führt zum jeweiligen YouTube-Beitrag von Conan. Die Bilder stammen aus den Spielberichten der Sportschau, der Eintracht und des BVB. Für eine Veröffentlichung sind die Nutzungsrechte separat zu prüfen.
 
 ## Ein Spiel verarbeiten
 
@@ -21,7 +27,7 @@ Das Deployment erfolgt nach dem Commit über bash scripts/deploy.sh. Das Skript 
 
 ## Nachweise
 
-Die Berichte und Diskussionen sind pro Spiel verlinkt. Archivbilder der Stadien und Lizenzhinweise stehen unter Info. Wappen von Wikimedia Commons (FC Bayern und Werder) und FotMob (RB Leipzig und BVB).
+Die Berichte und Diskussionen sind pro Spiel verlinkt. Archivbilder der Stadien und Lizenzhinweise stehen unter Info. Wappen von Wikimedia Commons (FC Bayern und Werder) und FotMob (Leipzig, Dortmund, Frankfurt, Leverkusen und Slavia Prag).
 
 ## Regie im Prompter
 

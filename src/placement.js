@@ -1,3 +1,4 @@
+import { players } from './players.js'
 import { createReel, imageKeys, readPositions } from './reel'
 import './placement.css'
 
@@ -6,7 +7,10 @@ const titles = {
   kane: 'Kane',
   diaz: 'Díaz',
   bischof: 'Bischof',
-  anton: 'Anton',
+  ...Object.fromEntries(Object.entries(players).map(([k, v]) => [k, v[1]])),
+  prague: 'Bayern gegen Slavia',
+  cup: 'Frankfurter Jubel',
+  turn: 'BVB gegen Bayer',
   ryerson: 'Ryerson',
   nusa: 'Nusa',
   baumgartner: 'Baumgartner',

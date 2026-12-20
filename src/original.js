@@ -1,5 +1,7 @@
+import { archive } from './archive.js'
 // Eigene Moderationen, sprachlich bereinigt. Zeitmarken beziehen sich auf die Aufnahme.
 export const original = {
+  ...Object.fromEntries(archive.map((m) => [m.id, m.lines])),
   fcb: [
     [
       0,

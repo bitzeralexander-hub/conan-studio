@@ -39,15 +39,18 @@ for (const width of [320, 390, 440])
         ).toBe(width)
       await fit()
       await p.screenshot({ path: test.info().outputPath('start.png') })
+      await p.locator('.games-picker summary').click()
       await click('bvb')
       await click('comments')
       await click('comment-0')
       await click('script')
       await expect(p.locator('textarea#draft')).toHaveValue(/langen Bällen/)
       await p.locator('#draft').fill('Meine Testfassung')
+      await p.locator('.games-picker summary').click()
       await click('fcb')
       await expect(p.locator('#draft')).not.toHaveValue('Meine Testfassung')
       await p.reload()
+      await p.locator('.games-picker summary').click()
       await click('bvb')
       await click('script')
       await expect(p.locator('#draft')).toHaveValue('Meine Testfassung')
@@ -145,6 +148,7 @@ test('iPad im Querformat mit Leipziger Spielbildern', async () => {
   const b = await webkit.launch()
   try {
     const p = await studio(b, 1180)
+    await p.locator('.games-picker summary').click()
     await p.locator('[data-a=bvb]').click()
     await p.locator('[data-a=camera]').first().click()
     await expect(p.locator('canvas')).toHaveAttribute('data-cue', 'loss')
@@ -221,4 +225,69 @@ test('Bildpositionen am iPhone speichern und zurücksetzen', async () => {
   } finally {
     await b.close()
   }
+})
+
+test('Spielmenü, Originalausschnitte und neue Spielbilder', async () => {
+  const b = await webkit.launch()
+  try {
+    const p = await studio(b, 320)
+    const toggle = p.locator('.games-picker summary')
+    await toggle.click()
+    await expect(p.locator('.games-options button')).toHaveCount(5)
+    await p.screenshot({ path: test.info().outputPath('menu.png') })
+    await p.keyboard.press('Escape')
+    await expect(p.locator('.games-options')).toBeHidden()
+    for (const [id, score, comp, short, player] of [
+      ['prag', '3:5', 'CHAMPIONS LEAGUE', 'QMyRqkurgzQ', 'Kim'],
+      ['pokal', '5:2', 'DFB-POKAL', 'SknxAcL-9N0', 'Ebnoutalib'],
+      ['bayer', '1:2', 'BUNDESLIGA', 'JEjCOqbVh84', 'Schick'],
+    ]) {
+      await toggle.click()
+      await p.locator('[data-a=' + id + ']').click()
+      await expect(p.locator('.games-options')).toBeHidden()
+      await expect(p.locator('.result')).toContainText(score)
+      await expect(p.locator('.cap')).toContainText(comp)
+      await expect(p.locator('.reel-link')).toHaveAttribute(
+        'href',
+        'https://www.youtube.com/shorts/' + short,
+      )
+      await expect
+        .poll(() =>
+          p.evaluate(() => [
+            document.documentElement.scrollWidth,
+            ...Array.from(
+              document.querySelectorAll('.team img'),
+              (i) => i.naturalWidth > 0,
+            ),
+          ]),
+        )
+        .toEqual([320, true, true])
+      await p.screenshot({ path: test.info().outputPath(id + '.png') })
+      await p.locator('[data-a=placement]').click()
+      await expect(
+        p.locator('.pl-list button[title="' + player + '"]'),
+      ).toHaveCount(1)
+      await p.locator('.placement header button').first().click()
+      await p.locator('nav [data-a=transcript]').click()
+      await expect(p.locator('.hint').first()).toContainText('Instagram-Reel')
+      await expect(p.locator('#lines article').first()).toBeVisible()
+      await p.locator('nav [data-a=games]').click()
+      await p.locator('nav [data-a=camera]').click()
+      await expect(p.locator('.csp canvas')).toHaveAttribute('data-cue', /.+/)
+      await p
+        .getByRole('button', { name: 'Schließen', exact: true })
+        .first()
+        .click()
+    }
+  } finally {
+    await b.close()
+  }
+})
+test('Stimmerkennung der drei weiteren Spiele', () => {
+  for (const [id, spoken, key] of [
+    ['prag', 'kim', 'kim'],
+    ['pokal', 'ebnoutalib', 'ebnoutalib'],
+    ['bayer', 'fernández', 'fernandez'],
+  ])
+    expect(alignment(id, spoken).update(spoken, 0).face).toBe(key)
 })
